@@ -1,0 +1,14 @@
+[project]
+name = "agent-memory"
+version = "0.0.0"
+description = "Instructions-only Agent Skill for shared agent memory, plus its test harness."
+requires-python = ">=3.11"
+
+[project.optional-dependencies]
+test = [
+    "pytest>=7.4",
+    "PyYAML>=6.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
