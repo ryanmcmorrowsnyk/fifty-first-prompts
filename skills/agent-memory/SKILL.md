@@ -12,7 +12,7 @@ Run these with tool calls before the first task of a session, then work under th
 
 1. Root: run `echo "${AGENT_MEMORY_HOME:-$HOME/.agent-memory}"`. Every memory path below is relative to that absolute root, never to this skill's directory.
 2. Project id (`<id>`), first match wins:
-   - `git remote get-url origin`, normalized: drop scheme, credentials and trailing `.git`; lowercase the host. `https://GitHub.com/org/repo.git` → `github.com/org/repo`.
+   - `git remote get-url origin`, normalized to `host/path`: drop scheme, credentials, port and trailing `.git`; turn scp-style `host:path` into `host/path`; lowercase the host. `https://GitHub.com/org/repo.git`, `git@github.com:org/repo.git` and `ssh://git@github.com/org/repo` → `github.com/org/repo`.
    - No remote: the id mapped to the absolute working directory (`pwd`) in `projects.md`, whose lines read `- <absolute path> -> <id>`.
    - Neither: the absolute working directory.
    Never the folder name alone.

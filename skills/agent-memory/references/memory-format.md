@@ -84,7 +84,7 @@ One line per active memory file (not handoffs, not history):
 
 Resolve a project's identity in this order:
 
-1. The git remote URL, normalized (strip auth, trailing `.git`, scheme/host case).
+1. The git remote URL, normalized to `host/path` (strip scheme, auth, port and trailing `.git`; scp-style `host:path` becomes `host/path`; lowercase the host). HTTPS, `git@host:org/repo` and `ssh://` forms of one repo give the same id.
 2. Else the mapping in `projects.md` (identity map: remote-less path → project id), one line per project: `- <absolute path> -> <project-id>`.
 3. Else the absolute working-directory path.
 
