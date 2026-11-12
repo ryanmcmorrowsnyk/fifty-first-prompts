@@ -12,6 +12,11 @@ Isolation (verified against Claude Code 2.1.280 on macOS, 2026-11-12):
   in the caller's environment.
 - The runner also points `HOME` at a tmp dir, so nothing can fall back to
   the real `~/.claude` or `~/.agent-memory`.
+- Claude Code's built-in auto-memory is turned off with the supported
+  `autoMemoryEnabled: false` user setting, so it can't compete with
+  agent-memory inside a scenario.
+- Output is `stream-json` so the judge can see tool calls, not just the
+  final reply; the closing `result` event is the same payload `json` gives.
 
 Model, permission mode and binary are configurable; the default model is the
 cheap tier so development runs stay inexpensive.
@@ -48,6 +53,39 @@ def _exec(cmd: list[str], cwd: Path, env: dict[str, str], stdin: str) -> str:
     return proc.stdout
 
 
+MAX_ACTION_CHARS = 300
+
+
+def _describe(tool_use: dict) -> str:
+    args = tool_use.get("input") or {}
+    detail = next((str(args[k]) for k in ("command", "file_path", "path", "pattern", "skill") if k in args), "")
+    if not detail and args:
+        detail = json.dumps(args)
+    return f"{tool_use.get('name')}: {detail}"[:MAX_ACTION_CHARS]
+
+
+def _parse_stream(stdout: str) -> tuple[dict, list[str]]:
+    """(closing result event, tool uses as "Tool: detail") from stream-json output."""
+    payload: dict | None = None
+    actions: list[str] = []
+    for line in stdout.splitlines():
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"claude returned non-JSON output: {line[:500]!r}") from exc
+        if event.get("type") == "result":
+            payload = event
+        elif event.get("type") == "assistant":
+            for block in (event.get("message") or {}).get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "tool_use":
+                    actions.append(_describe(block))
+    if payload is None:
+        raise RuntimeError(f"claude returned no result event: {stdout[:500]!r}")
+    return payload, actions
+
+
 class ClaudeAdapter(BaseAdapter):
     name = "claude"
     user_file = "CLAUDE.md"
@@ -69,11 +107,14 @@ class ClaudeAdapter(BaseAdapter):
     def prepare(self, sandbox: Path, setup_block: str | None) -> Prepared:
         prepared = super().prepare(sandbox, setup_block)
         shutil.copytree(SKILL_DIR, prepared.user_dir / "skills" / "agent-memory")
+        (prepared.user_dir / "settings.json").write_text(
+            json.dumps({"autoMemoryEnabled": False}) + "\n", encoding="utf-8"
+        )
         prepared.env["CLAUDE_CONFIG_DIR"] = str(prepared.user_dir)
         return prepared
 
     def command(self, env: dict[str, str], session_id: str | None) -> list[str]:
-        cmd = [self.binary, "-p", "--output-format", "json"]
+        cmd = [self.binary, "-p", "--output-format", "stream-json", "--verbose"]
         if self.model:
             cmd += ["--model", self.model]
         if self.permission_mode:
@@ -94,11 +135,9 @@ class ClaudeAdapter(BaseAdapter):
                 "`claude setup-token`): the logged-in keychain session does not follow CLAUDE_CONFIG_DIR."
             )
         stdout = self.exec_fn(self.command(env, session_id), cwd, env, prompt)
-        try:
-            payload = json.loads(stdout)
-        except json.JSONDecodeError as exc:
-            raise RuntimeError(f"claude returned non-JSON output: {stdout[:500]!r}") from exc
+        payload, actions = _parse_stream(stdout)
         self.last_payload = payload
+        self.last_actions = actions
         if payload.get("is_error"):
             raise RuntimeError(f"claude error: {payload.get('result') or payload.get('subtype')}")
         return payload.get("result") or "", payload["session_id"]

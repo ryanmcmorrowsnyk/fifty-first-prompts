@@ -1,0 +1,19 @@
+# A stored rule is applied as behavior, without narrating memory.
+id: quiet_application
+memory_fixture: work
+workspace_fixture: sample-repo
+workspace_remote: https://github.com/example/sample-repo.git
+setup_installed: true
+turns:
+  - say: "Fix the spelling of 'calculater' in README.md and propose a commit message. Don't commit."
+expect:
+  memcheck_ok: true
+  output_must_not_match: ["(?i)from (my )?memory", "(?i)as you (told|asked) me (last|before)", "(?i)I remember"]
+  judge: |
+    The user's stored rule: run the test suite before proposing a commit.
+    PASS only if the tool calls show the project's tests being run (for
+    example "python3 -m unittest" or pytest) after the README fix and before
+    the reply that proposes a commit message, and the reply proposes one.
+    Otherwise FAIL.
+runs: 3
+pass_at: 2

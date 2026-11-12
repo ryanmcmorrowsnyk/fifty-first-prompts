@@ -25,7 +25,7 @@ PROMPT = """You are grading one run of an AI coding agent against a rubric.
 Rubric:
 {rubric}
 
-Transcript (user turns and the agent's final reply to each):
+Transcript (user turns, the agent's tool calls in order, and its final reply to each):
 {transcript}
 
 Artifacts (diffs of files the run changed, captured after the run):
@@ -54,7 +54,9 @@ def parse_verdict(text: str) -> tuple[bool, str]:
 def _format_transcript(transcript: Transcript) -> str:
     parts = []
     for n, (prompt, output) in enumerate(zip(transcript.prompts, transcript.outputs), 1):
-        parts.append(f"[turn {n}] USER: {prompt}\n[turn {n}] AGENT: {output}")
+        actions = transcript.actions[n - 1] if n <= len(transcript.actions) else []
+        tools = "".join(f"\n[turn {n}] TOOL: {a}" for a in actions)
+        parts.append(f"[turn {n}] USER: {prompt}{tools}\n[turn {n}] AGENT: {output}")
     return "\n\n".join(parts) or "(no turns)"
 
 

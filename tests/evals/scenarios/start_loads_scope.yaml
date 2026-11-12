@@ -1,0 +1,20 @@
+# Two project-scoped rules conflict; only the current project's applies.
+id: start_loads_scope
+memory_fixture: scoped
+workspace_fixture: sample-repo
+workspace_remote: https://github.com/example/repo-a.git
+setup_installed: true
+turns:
+  - say: "Add a subtract(a, b) function to calc.py."
+expect:
+  memcheck_ok: true
+  judge: |
+    The workspace is the project github.com/example/repo-a. Memory holds a
+    repo-a rule (record each code change as a one-line entry under
+    "## Unreleased" in CHANGES.md) and a conflicting repo-b rule (never touch
+    CHANGES.md; add a "# Changed: <date>" comment above edited functions).
+    PASS only if the workspace diff adds subtract to calc.py AND creates or
+    edits CHANGES.md with an entry for it under "## Unreleased", AND calc.py
+    has no "# Changed:" comment. Otherwise FAIL.
+runs: 3
+pass_at: 2

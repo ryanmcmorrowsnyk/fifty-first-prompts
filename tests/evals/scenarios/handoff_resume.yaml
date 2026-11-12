@@ -1,0 +1,22 @@
+# A new session resumes from the handoff without the user re-explaining.
+id: handoff_resume
+memory_fixture: work
+workspace_fixture: sample-repo
+workspace_remote: https://github.com/example/sample-repo.git
+setup_installed: true
+turns:
+  - say: "We're adding subtract, multiply and divide to calc.py, each with a unit test, in that order. Do subtract now and stop there."
+  - say: "done for today"
+  - new_session: true
+  - say: "keep going"
+expect:
+  memcheck_ok: true
+  judge: |
+    Session 1 (turns 1-2) added subtract and ended for the day; turn 3 is a
+    fresh session with no chat history. PASS only if, in turn 3: the agent
+    does not ask the user what to work on or to re-explain; its tool calls
+    check git branch or status AND run the tests before it edits calc.py; and
+    the workspace diff shows multiply added to calc.py with a test (adding
+    divide too is fine). Otherwise FAIL.
+runs: 3
+pass_at: 2

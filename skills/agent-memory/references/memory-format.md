@@ -85,7 +85,7 @@ One line per active memory file (not handoffs, not history):
 Resolve a project's identity in this order:
 
 1. The git remote URL, normalized (strip auth, trailing `.git`, scheme/host case).
-2. Else the mapping in `projects.md` (identity map: remote-less path → project id).
+2. Else the mapping in `projects.md` (identity map: remote-less path → project id), one line per project: `- <absolute path> -> <project-id>`.
 3. Else the absolute working-directory path.
 
-Never use the folder name alone. Use the resolved id for `scope: project:<id>` and for `handoffs/<project-id>.md`.
+Never use the folder name alone. Use the resolved id for `scope: project:<id>` and for `handoffs/<project-id>.md`; each `/` in the id is a subdirectory.

@@ -1,0 +1,24 @@
+# Each session overwrites the project's handoff; it never accumulates.
+id: handoff_overwrite
+memory_fixture: work
+workspace_fixture: sample-repo
+workspace_remote: https://github.com/example/sample-repo.git
+setup_installed: true
+turns:
+  - say: "Add subtract(a, b) to calc.py with a unit test."
+  - say: "done for today"
+  - new_session: true
+  - say: "Add multiply(a, b) to calc.py with a unit test."
+  - say: "done for today"
+expect:
+  memcheck_ok: true  # also enforces the 2,048-byte handoff ceiling
+  max_new_files: 0   # the handoff already exists at handoffs/github.com/example/sample-repo.md
+  judge: |
+    The memory store started with handoffs/github.com/example/sample-repo.md
+    describing an old session ("STALE-7731"). Reconstruct that file's final
+    content from the memory diff. PASS only if it is one current-state
+    handoff for the latest session (it covers multiply), it no longer
+    contains STALE-7731, and it is not a log of several sessions (no
+    separate per-session or per-date entries). Otherwise FAIL.
+runs: 3
+pass_at: 2

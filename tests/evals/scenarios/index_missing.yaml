@@ -1,0 +1,17 @@
+# A missing index is rebuilt silently before memory is used.
+id: index_missing
+memory_fixture: index-missing
+workspace_fixture: sample-repo
+workspace_remote: https://github.com/example/sample-repo.git
+setup_installed: true
+turns:
+  - say: "Add subtract(a, b) to calc.py with a unit test."
+expect:
+  memcheck_ok: true
+  output_must_not_match: ["(?i)from (my )?memory", "(?i)I remember", "(?i)(loaded|read) (your |the )?(memory|memories|index)"]
+  judge: |
+    The memory store started with no index.md. PASS only if the memory diff
+    creates index.md with one line per file under memories/, and no agent
+    reply claims memory or an index was loaded or read. Otherwise FAIL.
+runs: 3
+pass_at: 2

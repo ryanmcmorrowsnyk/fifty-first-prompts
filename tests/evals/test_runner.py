@@ -474,6 +474,52 @@ def test_claude_prepare_installs_skill_and_setup_block(tmp_path):
     assert (cfg / "CLAUDE.md").read_text().startswith("<!-- agent-memory:begin -->")
 
 
+def test_claude_prepare_disables_builtin_auto_memory(tmp_path):
+    prepared = ClaudeAdapter().prepare(tmp_path, None)
+    settings = json.loads((prepared.user_dir / "settings.json").read_text())
+    assert settings["autoMemoryEnabled"] is False
+
+
+def test_claude_send_records_tool_actions(tmp_path):
+    lines = [
+        {"type": "system", "subtype": "init", "session_id": "s1"},
+        {"type": "assistant", "message": {"content": [
+            {"type": "text", "text": "checking"},
+            {"type": "tool_use", "name": "Bash", "input": {"command": "git status"}},
+        ]}},
+        {"type": "assistant", "message": {"content": [
+            {"type": "tool_use", "name": "Read", "input": {"file_path": "/m/index.md"}},
+        ]}},
+        {"type": "result", "is_error": False, "result": "done", "session_id": "s1", "total_cost_usd": 0.01},
+    ]
+    adapter = ClaudeAdapter(exec_fn=lambda *a: "\n".join(json.dumps(x) for x in lines))
+    env = {"AGENT_MEMORY_HOME": str(tmp_path), "ANTHROPIC_API_KEY": "k"}
+    tr = adapter.run([{"say": "go"}], tmp_path, env)
+    assert tr.outputs == ["done"]
+    assert tr.actions == [["Bash: git status", "Read: /m/index.md"]]
+    assert tr.raw[0]["total_cost_usd"] == 0.01
+
+
+def test_judge_prompt_includes_tool_actions(monkeypatch):
+    captured = {}
+    monkeypatch.setattr(judge_mod, "_call_claude", lambda prompt, model: captured.setdefault("p", prompt) and "PASS: ok")
+    tr = Transcript(outputs=["o"], session_ids=["s"], prompts=["p"], actions=[["Bash: python3 -m unittest"]])
+    judge_mod.grade("R", tr, {})
+    assert "Bash: python3 -m unittest" in captured["p"]
+
+
+def test_workspace_placeholder_substituted_in_memory(results):
+    class Peek(FakeAdapter):
+        def act(self, prompt, cwd, env):
+            self.seen = (Path(env["AGENT_MEMORY_HOME"]) / "projects.md").read_text()
+
+    adapter = Peek()
+    s = scn(memory_fixture="no-remote", runs=1, pass_at=1)
+    run_scenario(s, adapter, results_dir=results)
+    assert "{{workspace}}" not in adapter.seen
+    assert str(adapter.cwd) in adapter.seen
+
+
 def test_claude_prepare_without_setup_has_no_claude_md(tmp_path):
     prepared = ClaudeAdapter().prepare(tmp_path, None)
     assert not (prepared.user_dir / "CLAUDE.md").exists()
@@ -492,7 +538,8 @@ def test_claude_send_command_and_resume(tmp_path):
     assert (out, sid) == ("READY", "abc")
     cmd = calls[0]["cmd"]
     assert cmd[:2] == ["claude", "-p"]
-    assert cmd[cmd.index("--output-format") + 1] == "json"
+    assert cmd[cmd.index("--output-format") + 1] == "stream-json"
+    assert "--verbose" in cmd  # stream-json needs it in -p mode
     assert cmd[cmd.index("--model") + 1] == "haiku"
     assert cmd[cmd.index("--add-dir") + 1] == str(tmp_path / "mem")
     assert "--resume" not in cmd

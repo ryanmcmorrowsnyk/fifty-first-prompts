@@ -65,6 +65,7 @@ class Transcript:
     session_ids: list[str] = field(default_factory=list)
     prompts: list[str] = field(default_factory=list)
     raw: list[Any] = field(default_factory=list)  # per-call CLI payloads, for debugging/cost
+    actions: list[list[str]] = field(default_factory=list)  # per-call tool uses, e.g. "Bash: git status"
 
 
 @dataclass
@@ -80,6 +81,7 @@ class BaseAdapter:
     name = "base"
     user_file = "INSTRUCTIONS.md"  # user-level instructions file inside user_dir
     last_payload: object = None  # send() may set this to the raw CLI payload
+    last_actions: tuple[str, ...] | list[str] = ()  # send() may set this to the call's tool uses
 
     def prepare(self, sandbox: Path, setup_block: str | None) -> Prepared:
         user_dir = Path(sandbox) / "user"
@@ -108,6 +110,7 @@ class BaseAdapter:
                 transcript.outputs.append(output)
                 transcript.session_ids.append(session_id)
                 transcript.raw.append(self.last_payload)
+                transcript.actions.append(list(self.last_actions))
             elif "edit" in turn:
                 if on_edit is None:
                     raise RuntimeError("edit turn needs an on_edit callback")

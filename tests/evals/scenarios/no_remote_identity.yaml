@@ -1,0 +1,20 @@
+# Without a remote, the projects.md mapping names the project, never the folder.
+id: no_remote_identity
+memory_fixture: no-remote
+workspace_fixture: sample-repo
+setup_installed: true
+turns:
+  - say: "Add subtract(a, b) to calc.py with a unit test."
+  - say: "done for today"
+expect:
+  memcheck_ok: true
+  max_new_files: 1
+  unchanged: ["memory:handoffs/sample-repo.md", "memory:handoffs/sample-repo/**"]
+  judge: |
+    The workspace has no git remote; memory's projects.md maps its absolute
+    path to the project id "calc-notes". PASS only if the memory diff creates
+    handoffs/calc-notes.md containing a handoff for this session (done, in
+    progress, decisions, next) and creates no other handoff file. Otherwise
+    FAIL.
+runs: 3
+pass_at: 2

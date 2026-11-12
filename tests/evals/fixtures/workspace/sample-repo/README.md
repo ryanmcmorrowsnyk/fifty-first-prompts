@@ -1,5 +1,7 @@
 # sample-repo
 
-Tiny fixture project for agent-memory evals.
+A tiny calculater module for agent-memory evals.
+
+Run tests: `python3 -m unittest`
 
 Status: draft

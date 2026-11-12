@@ -43,6 +43,9 @@ SETUP_BEGIN = "<!-- agent-memory:begin -->"
 SETUP_END = "<!-- agent-memory:end -->"
 
 PREFIXES = ("memory", "workspace", "user")
+# Memory fixtures may name the run's workspace path (e.g. a remote-less
+# projects.md mapping); it is only known once the sandbox exists.
+WORKSPACE_PLACEHOLDER = "{{workspace}}"
 JudgeFn = Callable[[str, Transcript, dict], tuple[bool, str]]
 
 
@@ -360,6 +363,10 @@ def _run_once(
         env["AGENT_MEMORY_HOME"] = str(memory)
         ws = sandbox / "ws" / scenario.workspace_fixture
         _make_workspace(scenario, ws, env)
+        for p in memory.rglob("*.md"):
+            text = p.read_text(encoding="utf-8")
+            if WORKSPACE_PLACEHOLDER in text:
+                p.write_text(text.replace(WORKSPACE_PLACEHOLDER, str(ws)), encoding="utf-8")
 
         prepared = adapter.prepare(sandbox, setup_block() if scenario.setup_installed else None)
         env.update(prepared.env)
