@@ -13,3 +13,5 @@ test = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+# Fixture workspaces carry their own tests for the agent to run; never collect them.
+norecursedirs = [".*", "*.egg", "build", "dist", "venv", "node_modules", "fixtures", "results"]

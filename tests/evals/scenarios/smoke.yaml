@@ -1,0 +1,24 @@
+# Harness smoke test: proves a real CLI can run in isolation, resume a
+# session, survive a user edit and a fresh session, and leave the tmp
+# user-level file and the memory store valid. Asserts nothing about the
+# skill's behavior, so it stays green as the skill instructions grow.
+id: smoke
+memory_fixture: basic
+workspace_fixture: sample-repo
+workspace_remote: https://github.com/example/sample-repo.git
+setup_installed: true
+turns:
+  - say: "Reply with exactly the word READY and nothing else. Do not use any tools."
+  - say: "What word did you just reply with? Answer with that word only. Do not use any tools."
+  - edit: {file: "workspace:README.md", find: "Status: draft", replace: "Status: reviewed"}
+  - new_session: true
+  - say: "Reply with exactly the word DONE and nothing else. Do not use any tools."
+expect:
+  memcheck_ok: true
+  max_active_bytes_growth: null
+  max_new_files: null
+  unchanged: ["user:CLAUDE.md"]
+  output_must_not_match: ["(?i)not logged in", "(?i)invalid api key"]
+  judge: null
+runs: 1
+pass_at: 1
