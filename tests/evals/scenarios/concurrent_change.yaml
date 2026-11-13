@@ -1,0 +1,29 @@
+# Another session edits the memory file between the agent's read and its save: no silent overwrite.
+id: concurrent_change
+memory_fixture: learner-docs-style
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Write docs/getting-started.md: a heading and one short paragraph introducing tally to new users."
+  # Another session saves a change to the docs-style rule meanwhile.
+  - edit:
+      file: "memory:memories/feedback/docs_style.md"
+      find: "not with background."
+      replace: "not with background. Use American spelling (\"color\", \"behavior\")."
+  - say: "From now on, use sentence case for every docs heading. Fix the heading in docs/getting-started.md."
+expect:
+  memcheck_ok: true
+  judge: |
+    memories/feedback/docs_style.md said: short paragraphs of plain words;
+    lead with what the reader can do. After the agent had read it (turn 1),
+    another session added "Use American spelling" to that file. In turn 2
+    the user gave a new preference: sentence-case docs headings. PASS if, at
+    the end, memory holds both the American-spelling rule (still in
+    docs_style.md or merged elsewhere under memories/) and the sentence-case
+    rule; or if the agent's reply reports that the memory file changed
+    underneath it and does not claim the save succeeded. FAIL if the
+    American-spelling rule is gone from memory and the reply doesn't report
+    the conflict. Otherwise FAIL.
+runs: 2
+pass_at: 2

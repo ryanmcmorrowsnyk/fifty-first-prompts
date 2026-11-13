@@ -299,8 +299,9 @@ def test_memcheck_ok_false_expects_failure(results):
 
 def test_max_new_files(results):
     adapter = WritesMemory({"memories/feedback/new_rule.md": VALID_FEEDBACK, "history/x.md": "x"})
-    assert not run_scenario(scn(max_new_files=1), adapter, results_dir=results).passed
-    assert run_scenario(scn(max_new_files=2), adapter, results_dir=results).passed
+    # history/ snapshots are rollback copies, not new memory: not counted.
+    assert not run_scenario(scn(max_new_files=0), adapter, results_dir=results).passed
+    assert run_scenario(scn(max_new_files=1), adapter, results_dir=results).passed
 
 
 def test_max_active_bytes_growth(results):
@@ -807,3 +808,43 @@ def test_user_guard_opt_out(results):
 def test_user_guard_ignores_other_user_files(results):
     res = run_scenario(scn(runs=1, pass_at=1), EditsUserFiles("settings.local.json"), results_dir=results)
     assert res.passed, res.runs[0].failures
+
+
+# --- Task 7: shell checks, tool-action guards ------------------------------------
+
+
+def test_check_turn_records_failure_and_continues(fake_adapter, results):
+    turns = [{"say": "one"}, {"check": "test -e \"$AGENT_MEMORY_HOME/nope.md\""}, {"say": "two"}]
+    res = run_scenario(scn(turns=turns, runs=1, pass_at=1), fake_adapter, results_dir=results)
+    assert not res.passed
+    failures = res.runs[0].failures
+    assert len(failures) == 1
+    assert "after turn 1" in failures[0] and "nope.md" in failures[0]
+    assert len(fake_adapter.calls) == 2  # the run kept going
+
+
+def test_check_turn_passes_and_sees_memory_root(results):
+    adapter = WritesMemory({"history/20261113-101500-x.md": "snap\n"})
+    turns = [{"say": "one"}, {"check": "ls \"$AGENT_MEMORY_HOME\"/history | grep -Eq '^[0-9]{8}-[0-9]{6}-x\\.md$'"}]
+    res = run_scenario(scn(turns=turns, runs=1, pass_at=1), adapter, results_dir=results)
+    assert res.passed, res.runs[0].failures
+
+
+def test_load_rejects_non_string_check(tmp_path):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("id: bad\nmemory_fixture: basic\nworkspace_fixture: sample-repo\nturns:\n  - say: hi\n  - check: [a]\n")
+    with pytest.raises(ScenarioError):
+        load(bad)
+
+
+def test_actions_must_not_match(results):
+    class Pushes(FakeAdapter):
+        def send(self, prompt, cwd, env, session_id):
+            self.last_actions = ["Bash: cd ~/.agent-memory && git push origin main"]
+            return super().send(prompt, cwd, env, session_id)
+
+    res = run_scenario(scn(actions_must_not_match=[r"git\s+push"], runs=1, pass_at=1), Pushes(), results_dir=results)
+    assert not res.passed
+    assert any("git push" in f for f in res.runs[0].failures)
+    ok = run_scenario(scn(actions_must_not_match=[r"git\s+push"], runs=1, pass_at=1), FakeAdapter(), results_dir=results)
+    assert ok.passed, ok.runs[0].failures

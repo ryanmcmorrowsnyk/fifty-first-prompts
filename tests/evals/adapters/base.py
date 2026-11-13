@@ -77,6 +77,7 @@ class Prepared:
 EditFn = Callable[[dict], None]
 RunFn = Callable[[str], None]  # runs a shell command in the workspace (a user action)
 CheckFn = Callable[[list[str]], None]  # mid-run `unchanged` checkpoint
+ShellCheckFn = Callable[[str], None]  # mid-run `check` shell assertion
 
 
 class BaseAdapter:
@@ -108,6 +109,7 @@ class BaseAdapter:
         on_run: RunFn | None = None,
         on_check: CheckFn | None = None,
         on_say: Callable[[], None] | None = None,
+        on_shell_check: ShellCheckFn | None = None,
     ) -> Transcript:
         transcript = Transcript()
         session_id: str | None = None
@@ -132,6 +134,9 @@ class BaseAdapter:
             elif "unchanged" in turn:
                 if on_check is not None:
                     on_check(turn["unchanged"])
+            elif "check" in turn:
+                if on_shell_check is not None:
+                    on_shell_check(turn["check"])
             elif turn.get("new_session"):
                 session_id = None
         return transcript

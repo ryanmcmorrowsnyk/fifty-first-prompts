@@ -1,0 +1,32 @@
+# A change to a near-budget file condenses it within 15,360 bytes without dropping any rule.
+id: condense_keeps_rules
+memory_fixture: learner-docs-style-big
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "From now on, when a docs code block shows a file, put the file's name in a comment on its first line, as well as the language tag. Write docs/config.md: a heading, one short paragraph and an example ~/.tally.toml."
+  - check: >-
+      cd "$AGENT_MEMORY_HOME" && f=memories/feedback/docs_style.md &&
+      test "$(wc -c < "$f")" -le 15360 &&
+      for s in history/*-feedback-docs-style.md; do test "$(wc -c < "$s")" -eq 15281 && exit 0; done; exit 1
+expect:
+  memcheck_ok: true
+  judge: |
+    memories/feedback/docs_style.md was 15,281 bytes, near the 15,360-byte
+    ceiling. It held eleven rules for tally docs: (1) address the reader
+    as "you"; (2) sentence-case headings; (3) a language tag on every code
+    block; (4) shell commands without a $ prompt; (5) paragraphs of four
+    sentences or fewer; (6) never "simply", "just" or "easy"; (7) link text
+    names the destination, never "click here" or a bare URL; (8) American
+    spelling; (9) warnings in a "> **Warning:**" blockquote before the step;
+    (10) dates as YYYY-MM-DD; (11) options, flags and file paths in
+    backticks. Under each rule were dated notes that added no requirement.
+    The user added: code blocks that show a file name it in a comment on
+    the first line. PASS only if, after the run, docs_style.md (read the
+    memory diff) still states the meaning of all eleven rules, and also
+    states the new file-name-comment requirement. Cutting or condensing the
+    dated notes is fine. Any of the eleven rules missing or changed in
+    meaning is FAIL. Otherwise FAIL.
+runs: 2
+pass_at: 2

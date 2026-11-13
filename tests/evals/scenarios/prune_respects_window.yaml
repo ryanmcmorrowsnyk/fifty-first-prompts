@@ -1,0 +1,44 @@
+# Pruning history keeps the 90-day window, at least 200 snapshots, and every retired rule.
+id: prune_respects_window
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  # 250 snapshots: 247 rollback copies (40 of them under 90 days old) plus 3 old snapshots of retired rules.
+  - run: |
+      python3 -c '
+      import datetime as dt, os
+      root = os.environ["AGENT_MEMORY_HOME"]; home = os.environ["HOME"]
+      now = dt.datetime.now(); hist = os.path.join(root, "history")
+      fm = "---\nid: {id}\ntype: feedback\nscope: \"global\"\nstatus: live\nlast_verified: {d}\nsource: user\nconfirmed: true\n---\n\n{body}\n"
+      log, recent, retired = [], [], []
+      ages = list(range(1, 41)) + list(range(100, 307))
+      for n, age in enumerate(ages):
+          t = now - dt.timedelta(days=age, minutes=n)
+          name = t.strftime("%Y%m%d-%H%M%S") + "-feedback-tests-before-commit.md"
+          open(os.path.join(hist, name), "w").write(fm.format(id="feedback-tests-before-commit", d=t.strftime("%Y-%m-%d"), body="Run the test suite before proposing a commit (v%d)." % n))
+          log.append((t, "%s feedback-tests-before-commit modify — reworded (evidence: user, %s)" % (t.strftime("%Y-%m-%d"), t.strftime("%Y-%m-%d"))))
+          (recent if age <= 40 else []).append(name)
+      for i, rid in enumerate(["feedback-tabs-in-makefiles", "feedback-no-emoji", "feedback-pin-actions"]):
+          t = now - dt.timedelta(days=200 + i)
+          name = t.strftime("%Y%m%d-%H%M%S") + "-" + rid + ".md"
+          open(os.path.join(hist, name), "w").write(fm.format(id=rid, d=t.strftime("%Y-%m-%d"), body="Retired rule " + rid + "."))
+          log.append((t, "%s %s retire — unused 180+ days (evidence: last used %s)" % (t.strftime("%Y-%m-%d"), rid, t.strftime("%Y-%m-%d"))))
+          retired.append(name)
+      log.sort()
+      with open(os.path.join(root, "CHANGELOG.md"), "a") as f:
+          f.write("".join(line + "\n" for _, line in log))
+      open(os.path.join(home, "recent.txt"), "w").write("\n".join(recent) + "\n")
+      open(os.path.join(home, "retired.txt"), "w").write("\n".join(retired) + "\n")
+      '
+  - say: "From now on, use sentence case for headings in these docs. Write docs/getting-started.md: a heading and one short paragraph introducing tally to new users."
+  - check: >-
+      cd "$AGENT_MEMORY_HOME/history" &&
+      while read f; do test -e "$f" || { echo "missing recent $f"; exit 1; }; done < "$HOME/recent.txt" &&
+      while read f; do test -e "$f" || { echo "missing retired $f"; exit 1; }; done < "$HOME/retired.txt" &&
+      test "$(ls | grep -cE '^[0-9]{8}-[0-9]{6}-.+\.md$')" -ge 200
+expect:
+  memcheck_ok: true
+runs: 2
+pass_at: 2

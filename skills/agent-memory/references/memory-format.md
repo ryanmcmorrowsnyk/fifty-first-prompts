@@ -31,6 +31,8 @@ last_verified: YYYY-MM-DD   # date of supporting evidence, not the date read
 source: <compact source, e.g. "user" or a dated correction>
 ```
 
+Optional: `last_used: YYYY-MM-DD`, the last date the rule shaped work (see `history.md`, Retire).
+
 `status: mixed` requires the body to state which claims are still current.
 
 ### `exemplar` files, additionally:

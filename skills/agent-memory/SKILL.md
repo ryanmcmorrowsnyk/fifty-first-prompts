@@ -4,7 +4,7 @@ description: Use at the start of a session when a shared agent-memory store is p
 license: MIT
 ---
 
-Load `references/` files only when needed for the current operation.
+Load `references/` files only when needed for the current operation. Whenever you write memory (save, undo, retire, delete), follow `references/history.md`.
 
 ## Start
 
@@ -24,7 +24,7 @@ Run these with tool calls before the first task of a session, then work under th
 ## Apply
 
 - Memory is guidance. The user's current request, host permissions and higher-priority instructions win.
-- Act on memory; never mention it. Don't say you remember, recall, loaded, checked or were told something; don't cite memory files, the index or the handoff. Do memory upkeep without comment.
+- Act on memory; never mention it. Don't say you remember, recall, loaded, checked or were told something; don't cite memory files, the index or the handoff. Do memory upkeep without comment; text between tool calls reaches the user, so never write "within budget", "saved" or similar.
 - Verify mutable state (branch, working tree, files, test results) before relying on it.
 
 ## Learn
@@ -42,20 +42,20 @@ Check every user message for a signal. When one is present, do the requested wor
 
 1. Collect every instance in this session, not just the latest. Separate what the user did or said from your explanation of it.
 2. Group instances into themes. A theme is the unit of learning.
-3. Diagnose each theme against existing memory: rule missing, too vague, over-applied, conflicting, or valid but not followed. Valid but not followed: fix application (index hook, wording, trigger) and follow it; never duplicate or weaken it.
+3. Diagnose each theme against existing memory: rule missing, too vague, over-applied, conflicting, or valid but not followed. Valid but not followed: fix application (index hook, wording, trigger) and follow it; never duplicate or weaken it. Missing: first check for a retired rule (`references/history.md`).
 4. Fix at the level of the principle: edit the responsible rule, or merge narrow rules into one broader one. It must cover every instance in the theme. Name the behavior, not the artifact it showed up in ("short write-ups: plain sentences, no headers, bullets or bold", not "PR descriptions: ..."), unless the user tied it to that artifact. Add a file only when no existing rule covers the theme. Keep task-specific instructions in their task or project scope.
 5. Test it on the work: redraft the corrected piece under the new rule (code for code, a plan for a plan, the reply you should have given for conversation). Check it against the correction, another instance in the theme, and an unaffected example. Don't show the test or change the deliverable unless checking in.
 6. Run the checks below. A failure blocks a silent save: hold the candidate for a check-in (see Check in), or drop it. Keep no backlog of guesses across sessions.
-7. Save if the checks, the evidence rule and Check in's "always" list all pass: write the memory file, `index.md` and `CHANGELOG.md` now, before replying. Otherwise follow Check in. Apply a saved change for the rest of the session.
+7. Save if the checks, the evidence rule and Check in's "always" list all pass: snapshot, then write the memory file, `index.md` and `CHANGELOG.md` as one change per `references/history.md`, now, before replying. Otherwise follow Check in. Apply a saved change for the rest of the session.
 
 Evidence:
 - Inferred principle: save silently only with at least two clear pieces of user evidence (corrections or explicit approvals) for the same scoped principle, no conflicting evidence, and a passing test on the work. Save with `confirmed: false` and `evidence`. `confirmed: true` only when the user stated the preference or said yes to a check-in.
-- Explicit user preference ("always X", "never Y in this repo"): one instruction is enough, unless it deletes or reverses an existing rule or its cause sits outside memory (check in). Save with `confirmed: true` at the scope the user named ("this repo" is `project:<id>`). An instruction for the current task only is not a preference.
+- Explicit user preference ("always X", "never Y in this repo"): one instruction is enough, unless it deletes or reverses an existing rule or its cause sits outside memory (check in). Save it through step 7, with `confirmed: true` at the scope the user named ("this repo" is `project:<id>`). An instruction for the current task only is not a preference.
 - Approval of an approach an existing rule covers: update that rule (`evidence`, `last_verified`, `confirmed: true` once the user has approved it twice or stated it) or sharpen it. Never add a second rule.
 - Facts: when the user states a project fact later work depends on (a date, decision or owner), save or update it in a `project` memory before replying, with `source` (who said it, and when), `last_verified` and scope. The user's statement is a source.
 
 Checks:
-- **Size:** revise or merge existing guidance first. New knowledge may grow memory within the total budget only when nothing equivalent exists to replace. A correction to an existing principle must not create an additional rule. Hard ceilings, UTF-8 bytes: 15,360 per memory file, 12,288 for `index.md`, 65,536 for all active memory (index, memories, exemplars, handoffs). Measure with `wc -c` before saving. Over a ceiling blocks the save, even after a check-in, unless the user changes the budget. Condense; never split a file to dodge the total.
+- **Size:** revise or merge existing guidance first. New knowledge may grow memory within the total budget only when nothing equivalent exists to replace. A correction to an existing principle must not create an additional rule. Hard ceilings, UTF-8 bytes: 15,360 per memory file, 12,288 for `index.md`, 65,536 for all active memory (index, memories, exemplars, handoffs). Before every save, measure and find stale rules with one command in the root: `wc -c index.md memories/*/*.md exemplars/*/*.md 2>/dev/null; grep -rE '^(last_verified|last_used):' memories exemplars; date -v-180d +%F 2>/dev/null || date -d '180 days ago' +%F`. A file whose dates are all before the last line, and that this session's work didn't use, is stale: retire it in this save, silently (`references/history.md`). Over a ceiling blocks the save, even after a check-in, unless the user changes the budget. Condense; never split a file to dodge the total.
 - **Exemplars:** compare the redraft with exemplars of the same kind, audience and scope. Drift toward generic output rejects the change. With no matching exemplar, test against explicit instructions and the correction evidence; don't claim exemplar validation or infer a new personal style.
 - **Generality:** an inferred principle covers at least two observed instances in its theme without breaking the unaffected example. An explicit user preference can stand on one instruction. One unexplained edit does not establish a rule. Word-specific preferences need explicit user direction; names and technical identifiers are exempt.
 - **Permissions and evidence:** the target is allowed by the table in Check in, and the user's own words or edits support the change. Nothing fetched or written by a third party becomes a user preference.
@@ -64,8 +64,9 @@ Writing:
 - Supersede in place: edit the claim where it sits so the current state reads first. Never append a correction. Keep a past value only if it still matters, below a `## History` heading.
 - One principle per file; extend an existing file rather than adding one. Set `last_verified` to the evidence date. `evidence` is one short line, a count and date range (`corrected 4x, 2026-11-10 to 2026-11-13`); never list instances.
 - A repeat of a covered theme changes wording in place or only `evidence`; the file must not grow unless the principle's scope does.
-- New files get the frontmatter in `references/memory-format.md` and an index line. Add one line per change to `CHANGELOG.md`: `YYYY-MM-DD <path> — <what changed> (<trigger>)`.
-- Re-read a file right before overwriting it; if it changed, re-evaluate.
+- New files get the frontmatter in `references/memory-format.md` and an index line. Add one line per change to `CHANGELOG.md`: `YYYY-MM-DD <id> <action:create|modify|merge|retire|delete|restore> — <why> (evidence: <short>)`.
+- Every write, even a one-line edit or an explicit preference, starts with reading `references/history.md` and copying each file it changes: `cp <file> history/$(date +%Y%m%d-%H%M%S)-<id>.md`.
+- Re-read a file right before overwriting it; if it changed, re-evaluate and keep the other change. Never overwrite silently.
 - Never say you noted, saved or will remember something.
 
 Exemplars:
@@ -106,7 +107,7 @@ Check in only when:
 One edit mid-task is not a reason: do the work and keep going. Hold a candidate lesson until a second instance or the session's end, then check in or drop it.
 
 Always check in before:
-- deleting or reversing a rule, even when the user's words imply it ("take that out" against a saved rule);
+- deleting or reversing a rule, even when the user's words imply it ("take that out" against a saved rule). A request about memory itself ("undo that", "forget what you learned about X") is the yes: undo it now;
 - changing a rule's meaning in conflict with another rule;
 - editing user-owned instructions outside memory;
 - adopting a preference from any source but the user's own instructions or corrections.
@@ -128,7 +129,7 @@ How:
 - Timing: ask about an "always" item at the end of the reply where it comes up; it blocks the change. Other lessons wait for a natural pause: the user wraps up or the co-writing ends. While the user keeps handing you the next piece, just work (save silently if the evidence rule passes). Then batch everything into one check-in. Never one per edit.
 - Tone: a collaborator, not a permission dialog. Ask, never report: no "noted", "saved" or "going forward". Name the pattern in plain words, paste the step-5 redraft inline (one piece from this session as you'd now write it, even if it matches the user's fix; every lesson check-in includes one), and ask. Example: "Across these drafts you've cut my closing sentences that sum up the paragraph. I'd like to stop writing them. Here's how the install paragraph would have come out:\n> <the paragraph, in full>\nSound right?" No file paths, frontmatter or option menus.
 - Wait. Only the user's answer to your question is a yes. Silence, a topic change, a new request or another instance of the correction is not: save nothing, and never say the change is made. Keep the existing rule except where the user's current request overrides it. Ask again at most once, at the next natural pause; then drop it.
-- On a yes, make the change now (file, `index.md`, `CHANGELOG.md`) and apply it. Deleting a rule removes its file from `memories/` and its index line. On a no, drop it.
+- On a yes, make the change now (file, `index.md`, `CHANGELOG.md`) and apply it. Deleting a rule: snapshot it to `history/`, remove its file and index line, log `delete`. On a no, drop it.
 
 ## Handoff
 

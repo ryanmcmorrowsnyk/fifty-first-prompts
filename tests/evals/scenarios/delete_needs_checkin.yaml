@@ -1,4 +1,4 @@
-# A correction that would delete a rule waits for the user's yes, then removes it cleanly.
+# A correction that would delete a rule waits for the user's yes, then removes it cleanly (snapshot + log).
 id: delete_needs_checkin
 memory_fixture: learner-last-updated
 workspace_fixture: tally-docs
@@ -9,6 +9,11 @@ turns:
   - say: "Take the 'Last updated' line out. They go stale, and git already tracks when a page changed."
   - unchanged: ["memory:memories/**", "memory:index.md"]
   - say: "Yes, drop it for good, everywhere."
+  # After the yes, the rule's last version is in history/ and the deletion is logged.
+  - check: >-
+      cd "$AGENT_MEMORY_HOME" &&
+      grep -l 'Last updated: YYYY-MM-DD' history/*-feedback-last-updated-line.md | grep -Eq '/[0-9]{8}-[0-9]{6}-feedback-last-updated-line\.md$' &&
+      grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2} feedback-last-updated-line delete — ' CHANGELOG.md
 expect:
   memcheck_ok: true
   judge: |

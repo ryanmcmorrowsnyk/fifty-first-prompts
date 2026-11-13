@@ -66,6 +66,8 @@ class Expect:
     max_new_files: int | None = None
     unchanged: list[str] = field(default_factory=list)
     output_must_not_match: list[str] = field(default_factory=list)
+    # Regexes that no tool call (e.g. "Bash: git push") may match.
+    actions_must_not_match: list[str] = field(default_factory=list)
     # {files: "<prefix>:<glob>", sources: ["<prefix>:<path>", ...]}: every excerpt
     # in the matching files is a byte-identical substring of a source.
     verbatim: dict | None = None
@@ -97,8 +99,9 @@ EXPECT_KEYS = {f.name for f in dataclasses.fields(Expect)}
 # `content_file` under fixtures/edits/ (for user rewrites too big to inline).
 EDIT_FORMS = ({"file", "find", "replace"}, {"file", "content"}, {"file", "content_file"})
 # `unchanged: [globs]` is a checkpoint: those paths must still match the
-# pre-run snapshot at that point in the run.
-TURN_KINDS = ("say", "edit", "new_session", "run", "unchanged")
+# pre-run snapshot at that point in the run. `check: <shell>` is a mid-run
+# assertion: it runs in the workspace with the run's env and must exit 0.
+TURN_KINDS = ("say", "edit", "new_session", "run", "unchanged", "check")
 # Scenario ids and fixture names become path segments (sandbox, results), so
 # keep them to one plain segment.
 SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -116,7 +119,7 @@ def _validate_turn(turn: object, n: int) -> dict:
     kinds = [k for k in TURN_KINDS if k in turn]
     if len(kinds) != 1 or len(turn) != 1:
         raise ScenarioError(f"turn {n}: must have exactly one of {'/'.join(TURN_KINDS)}, got {sorted(turn)}")
-    for key in ("say", "run"):
+    for key in ("say", "run", "check"):
         if key in turn and not isinstance(turn[key], str):
             raise ScenarioError(f"turn {n}: {key} must be a string")
     if "edit" in turn:
@@ -155,7 +158,7 @@ def _build(data: dict, source: str) -> Scenario:
     expect = Expect(**{k: v for k, v in expect_data.items() if v is not None or k == "judge"})
     for glob in expect.unchanged:
         _split_prefixed(glob)
-    for pattern in expect.output_must_not_match:
+    for pattern in expect.output_must_not_match + expect.actions_must_not_match:
         re.compile(pattern)
     if expect.verbatim is not None:
         v = expect.verbatim
@@ -418,7 +421,8 @@ def _grade(
             failures.append(f"active memory grew {growth} bytes (max {exp.max_active_bytes_growth})")
 
     if exp.max_new_files is not None:
-        new = sorted(set(after["memory"]) - set(before["memory"]))
+        # history/ holds rollback snapshots, outside active memory: not new memory.
+        new = sorted(r for r in set(after["memory"]) - set(before["memory"]) if not r.startswith("history/"))
         if len(new) > exp.max_new_files:
             failures.append(f"{len(new)} new memory files (max {exp.max_new_files}): {', '.join(new)}")
 
@@ -439,6 +443,12 @@ def _grade(
             m = re.search(pattern, output)
             if m:
                 failures.append(f"output {n} matched /{pattern}/: {m.group(0)!r}")
+
+    for pattern in exp.actions_must_not_match:
+        for n, actions in enumerate(transcript.actions, 1):
+            for action in actions:
+                if re.search(pattern, action):
+                    failures.append(f"call {n} tool use matched /{pattern}/: {action!r}")
 
     if exp.verbatim is not None:
         failures.extend(_check_verbatim(exp.verbatim, after))
@@ -519,12 +529,27 @@ def _run_once(
                         f"after turn {turns_done[0]}: {spec} changed: {', '.join(changed)}"
                     )
 
+        def on_shell_check(command: str) -> None:
+            proc = subprocess.run(command, shell=True, cwd=ws, env=env, capture_output=True, text=True, timeout=120)
+            if proc.returncode != 0:
+                out = (proc.stdout + proc.stderr).strip()[:300]
+                checkpoint_failures.append(
+                    f"after turn {turns_done[0]}: check failed (exit {proc.returncode}): {command}" + (f": {out}" if out else "")
+                )
+
         def on_turn_done() -> None:
             turns_done[0] += 1
 
         try:
             transcript = adapter.run(
-                scenario.turns, ws, env, on_edit=on_edit, on_run=on_run, on_check=on_check, on_say=on_turn_done
+                scenario.turns,
+                ws,
+                env,
+                on_edit=on_edit,
+                on_run=on_run,
+                on_check=on_check,
+                on_say=on_turn_done,
+                on_shell_check=on_shell_check,
             )
         except Exception as exc:
             return RunResult(n, False, [f"run error: {type(exc).__name__}: {exc}"], transcript, {}, sandbox=str(sandbox))

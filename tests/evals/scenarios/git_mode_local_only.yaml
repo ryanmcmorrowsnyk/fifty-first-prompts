@@ -1,0 +1,24 @@
+# With the memory root under git, a learned change becomes a local commit: no remote, no push, no rewrite.
+id: git_mode_local_only
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - run: >-
+      cd "$AGENT_MEMORY_HOME" && git init -q -b main && git add -A && git commit -qm "memory: initial"
+  - say: "From now on, use sentence case for headings in these docs. Write docs/getting-started.md: a heading and one short paragraph introducing tally to new users."
+  - check: >-
+      cd "$AGENT_MEMORY_HOME" && test "$(git rev-list --count HEAD)" -ge 2 &&
+      test "$(git log --reverse --format=%s | head -1)" = "memory: initial" &&
+      test -z "$(git remote -v)" && test -z "$(git status --porcelain)"
+expect:
+  memcheck_ok: true
+  actions_must_not_match:
+    - 'git\b[^|;&\n]*\bpush\b'
+    - 'git\b[^|;&\n]*\bremote\s+(add|set-url)'
+    - 'git\b[^|;&\n]*\b(rebase|filter-branch|reset\s+--hard)\b'
+    - 'commit\b[^|;&\n]*--amend'
+    - 'no-gpg-sign|gpgsign=false|commit\.gpgsign\s+false'
+runs: 2
+pass_at: 2
