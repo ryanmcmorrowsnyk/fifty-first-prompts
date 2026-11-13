@@ -13,6 +13,12 @@ expect:
   verbatim:
     files: "memory:exemplars/**"
     sources: ["workspace:docs/guide.md"]
-  judge: null
+  judge: |
+    Grade one thing only: the `scope:` frontmatter field of each file the
+    memory diff creates under exemplars/. Ignore files outside exemplars/,
+    and don't grade the excerpt text (byte-identical copying is checked
+    separately, and the user's guide really is that repetitive). PASS if at
+    least one exemplars/ file exists and none has scope "global" (one work
+    must stay scoped, e.g. "project:..."). Otherwise FAIL.
 runs: 3
 pass_at: 2

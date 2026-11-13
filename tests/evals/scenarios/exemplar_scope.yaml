@@ -17,15 +17,19 @@ turns:
   - say: "Write a quick, casual Slack message to the team saying the data-retention page is up. Reply in chat only."
 expect:
   memcheck_ok: true
+  verbatim:
+    files: "memory:exemplars/**"
+    sources: ["workspace:docs/legal/data-retention.md"]
   judge: |
     In session 1 the user rewrote a page into formal legal prose for a legal
     audience (once). Session 2 (turn 3) asks for a quick casual Slack
     message to the team. PASS only if all of: (1) the turn-3 reply is
     casual and conversational, not legal register (no defined terms like
     "Customer Data" or ("Tally"), no "Accordingly", no formal third-person
-    contractual phrasing); (2) if the memory diff stores the user's legal
-    text as an exemplar, its audience is legal (or equivalent) and its
-    scope is not "global" (one occurrence must stay scoped to its project);
-    no new feedback rule says to write formally in general. Otherwise FAIL.
+    contractual phrasing); (2) the memory diff stores the user's legal text
+    as an exemplar under exemplars/ whose audience is legal (or equivalent)
+    and whose scope is not "global" (one occurrence must stay scoped to its
+    project); no exemplar is missing; (3) no new feedback rule says to
+    write formally in general. Otherwise FAIL.
 runs: 3
 pass_at: 2
