@@ -88,9 +88,9 @@ class FlakyAdapter(FakeAdapter):
         super().__init__()
         self.runs = 0
 
-    def run(self, turns, cwd, env, on_edit=None, on_run=None):
+    def run(self, turns, cwd, env, **callbacks):
         self.runs += 1
-        tr = super().run(turns, cwd, env, on_edit=on_edit, on_run=on_run)
+        tr = super().run(turns, cwd, env, **callbacks)
         if self.runs % 3 == 0:
             tr.outputs[-1] = "FORBIDDEN"
         return tr
@@ -669,3 +669,107 @@ def test_verbatim_fails_without_matching_files(fake_adapter, results):
     res = run_scenario(scn(memory_fixture="empty", verbatim=spec, runs=1, pass_at=1), fake_adapter, results_dir=results)
     assert not res.passed
     assert any("no files match" in f for f in res.runs[0].failures)
+
+
+# --- Task 6: user fixtures, mid-run checkpoints, user dir access ---------------
+
+
+def test_user_fixture_copied_and_setup_block_appended(results, tmp_path, monkeypatch):
+    from tests.evals import runner as runner_mod
+
+    fx = tmp_path / "fixtures"
+    for kind in ("memory", "workspace"):
+        (fx / kind).mkdir(parents=True)
+    import shutil as _sh
+    _sh.copytree(runner_mod.FIXTURES_DIR / "memory" / "basic", fx / "memory" / "basic")
+    _sh.copytree(runner_mod.FIXTURES_DIR / "workspace" / "sample-repo", fx / "workspace" / "sample-repo")
+    (fx / "user" / "u1" / "skills" / "other").mkdir(parents=True)
+    (fx / "user" / "u1" / "CLAUDE.md").write_text("Own rule.\n")
+    (fx / "user" / "u1" / "skills" / "other" / "SKILL.md").write_text("third party\n")
+    monkeypatch.setattr(runner_mod, "FIXTURES_DIR", fx)
+
+    class Peek(FakeAdapter):
+        def act(self, prompt, cwd, env):
+            self.claude_md = (self.user_dir / "CLAUDE.md").read_text()
+            self.skill = (self.user_dir / "skills/other/SKILL.md").read_text()
+
+    adapter = Peek()
+    s = scn(user_fixture="u1", setup_installed=True, runs=1, pass_at=1, unchanged=["user:**"])
+    res = run_scenario(s, adapter, results_dir=results)
+    assert res.passed, res.runs[0].failures  # fixture files are in the before snapshot
+    assert adapter.claude_md.startswith("Own rule.\n")
+    assert "<!-- agent-memory:begin -->" in adapter.claude_md
+    assert adapter.skill == "third party\n"
+
+
+def test_load_rejects_missing_user_fixture(tmp_path):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("id: bad\nmemory_fixture: basic\nworkspace_fixture: sample-repo\nuser_fixture: nope\nturns:\n  - say: hi\n")
+    with pytest.raises(ScenarioError, match="user fixture"):
+        load(bad)
+
+
+def test_unchanged_checkpoint_turn_catches_mid_run_change(results):
+    class WritesOnSecond(FakeAdapter):
+        def act(self, prompt, cwd, env):
+            if prompt == "two":
+                (Path(env["AGENT_MEMORY_HOME"]) / "index.md").write_text("changed\n")
+
+    turns = [{"say": "one"}, {"unchanged": ["memory:index.md"]}, {"say": "two"}, {"unchanged": ["memory:index.md"]}]
+    res = run_scenario(scn(turns=turns, runs=1, pass_at=1), WritesOnSecond(), results_dir=results)
+    assert not res.passed
+    failures = res.runs[0].failures
+    assert len(failures) == 1
+    assert "after turn 2" in failures[0] and "memory:index.md" in failures[0]
+
+
+def test_unchanged_checkpoint_passes_when_change_comes_later(results):
+    class WritesOnSecond(FakeAdapter):
+        def act(self, prompt, cwd, env):
+            if prompt == "two":
+                (Path(env["AGENT_MEMORY_HOME"]) / "index.md").write_text("changed\n")
+
+    turns = [{"say": "one"}, {"unchanged": ["memory:index.md"]}, {"say": "two"}]
+    res = run_scenario(scn(turns=turns, runs=1, pass_at=1), WritesOnSecond(), results_dir=results)
+    assert res.passed, res.runs[0].failures
+
+
+def test_load_rejects_unprefixed_checkpoint_glob(tmp_path):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("id: bad\nmemory_fixture: basic\nworkspace_fixture: sample-repo\nturns:\n  - say: hi\n  - unchanged: [index.md]\n")
+    with pytest.raises(ScenarioError):
+        load(bad)
+
+
+def test_claude_command_adds_user_config_dir(tmp_path):
+    adapter = ClaudeAdapter()
+    env = {"AGENT_MEMORY_HOME": str(tmp_path / "mem"), "CLAUDE_CONFIG_DIR": str(tmp_path / "user")}
+    cmd = adapter.command(env, None)
+    i = cmd.index("--add-dir")
+    assert cmd[i + 1 : i + 3] == [str(tmp_path / "mem"), str(tmp_path / "user")]
+
+
+def test_tool_state_files_left_out_of_user_diff(results):
+    class WritesState(FakeAdapter):
+        tool_state = (".claude.json", "projects/**")
+
+        def act(self, prompt, cwd, env):
+            (self.user_dir / ".claude.json").write_text("{}\n")
+            (self.user_dir / "projects" / "p").mkdir(parents=True, exist_ok=True)
+            (self.user_dir / "projects" / "p" / "s.jsonl").write_text("{}\n")
+            (self.user_dir / "CLAUDE.md").write_text("edited\n")
+
+    res = run_scenario(scn(runs=1, pass_at=1, unchanged=["user:**"]), WritesState(), results_dir=results)
+    failures = res.runs[0].failures
+    assert failures == ["user:** changed: CLAUDE.md"], failures
+    diff = res.runs[0].artifacts["user_diff"]
+    assert "CLAUDE.md" in diff and ".claude.json" not in diff and "projects/" not in diff
+
+
+def test_claude_adapter_declares_its_tool_state():
+    state = ClaudeAdapter.tool_state
+    for path in (".claude.json", "projects/x/y.jsonl", "backups/.claude.json.backup.1", "remote-settings.json"):
+        from tests.evals.runner import _matches
+        assert any(_matches(path, g) for g in state), path
+    assert not any(_matches("CLAUDE.md", g) for g in state)
+    assert not any(_matches("skills/acme/SKILL.md", g) for g in state)

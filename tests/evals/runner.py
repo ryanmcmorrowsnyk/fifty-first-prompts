@@ -19,6 +19,7 @@ import argparse
 import dataclasses
 import difflib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -77,6 +78,9 @@ class Scenario:
     turns: list[dict]
     setup_installed: bool = False
     workspace_remote: str | None = None  # git remote URL for the workspace; none by default
+    # fixtures/user/<name>/ copied into the tool's user-level dir (user skills,
+    # instructions). Its instructions file goes before the setup block.
+    user_fixture: str | None = None
     expect: Expect = field(default_factory=Expect)
     runs: int = 3
     pass_at: int = 3
@@ -87,7 +91,9 @@ EXPECT_KEYS = {f.name for f in dataclasses.fields(Expect)}
 # An edit is find/replace, or a whole-file write from inline `content` or a
 # `content_file` under fixtures/edits/ (for user rewrites too big to inline).
 EDIT_FORMS = ({"file", "find", "replace"}, {"file", "content"}, {"file", "content_file"})
-TURN_KINDS = ("say", "edit", "new_session", "run")
+# `unchanged: [globs]` is a checkpoint: those paths must still match the
+# pre-run snapshot at that point in the run.
+TURN_KINDS = ("say", "edit", "new_session", "run", "unchanged")
 # Scenario ids and fixture names become path segments (sandbox, results), so
 # keep them to one plain segment.
 SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -116,6 +122,12 @@ def _validate_turn(turn: object, n: int) -> dict:
         _split_prefixed(edit["file"], default="workspace")
         if "content_file" in edit:
             _safe_name(edit["content_file"], "content_file")
+    if "unchanged" in turn:
+        globs = turn["unchanged"]
+        if not isinstance(globs, list) or not globs:
+            raise ScenarioError(f"turn {n}: unchanged must be a non-empty list of globs")
+        for glob in globs:
+            _split_prefixed(glob)
     if "new_session" in turn and turn["new_session"] is not True:
         raise ScenarioError(f"turn {n}: new_session must be true")
     return turn
@@ -154,7 +166,10 @@ def _build(data: dict, source: str) -> Scenario:
     s.turns = [_validate_turn(t, i) for i, t in enumerate(s.turns or [], 1)]
     if not any("say" in t for t in s.turns):
         raise ScenarioError(f"{source}: needs at least one say turn")
-    for kind, name in (("memory", s.memory_fixture), ("workspace", s.workspace_fixture)):
+    fixtures = [("memory", s.memory_fixture), ("workspace", s.workspace_fixture)]
+    if s.user_fixture is not None:
+        fixtures.append(("user", _safe_name(s.user_fixture, "user_fixture")))
+    for kind, name in fixtures:
         if not (FIXTURES_DIR / kind / name).is_dir():
             raise ScenarioError(f"{source}: no {kind} fixture '{name}'")
     if not 1 <= s.pass_at <= s.runs:
@@ -213,13 +228,39 @@ def _git(cwd: Path, env: dict, *args: str) -> None:
     subprocess.run(["git", *args], cwd=cwd, env=env, check=True, capture_output=True)
 
 
+def _fixture(kind: str, name: str) -> Path:
+    """fixtures/<kind>/<name>, refusing anything that resolves outside it."""
+    base = (FIXTURES_DIR / kind).resolve()
+    path = (base / os.path.basename(_safe_name(name, f"{kind} fixture"))).resolve()
+    if not path.is_relative_to(base):
+        raise ScenarioError(f"{kind} fixture {name!r} escapes {base}")
+    return path
+
+
 def _make_workspace(scenario: Scenario, ws: Path, env: dict) -> None:
-    shutil.copytree(FIXTURES_DIR / "workspace" / scenario.workspace_fixture, ws)
+    shutil.copytree(_fixture("workspace", scenario.workspace_fixture), ws)
     _git(ws, env, "init", "-q", "-b", "main")
     _git(ws, env, "add", "-A")
     _git(ws, env, "commit", "-q", "--allow-empty", "-m", "fixture")
     if scenario.workspace_remote:
         _git(ws, env, "remote", "add", "origin", scenario.workspace_remote)
+
+
+def _install_user_fixture(name: str, user_dir: Path, user_file: str) -> None:
+    src = _fixture("user", name)
+    block = user_dir / user_file
+    existing = block.read_text(encoding="utf-8") if block.exists() else ""
+    shutil.copytree(src, user_dir, dirs_exist_ok=True)
+    if (src / user_file).exists() and existing:
+        own = (src / user_file).read_text(encoding="utf-8")
+        block.write_text(own.rstrip("\n") + "\n\n" + existing, encoding="utf-8")
+
+
+def _changed(spec: str, before: dict[str, dict[str, bytes]], after: dict[str, dict[str, bytes]]) -> list[str]:
+    prefix, pattern = _split_prefixed(spec)
+    b = {r: d for r, d in before[prefix].items() if _matches(r, pattern)}
+    a = {r: d for r, d in after[prefix].items() if _matches(r, pattern)}
+    return sorted(r for r in set(a) | set(b) if a.get(r) != b.get(r))
 
 
 def _split_prefixed(spec: str, default: str | None = None) -> tuple[str, str]:
@@ -231,15 +272,17 @@ def _split_prefixed(spec: str, default: str | None = None) -> tuple[str, str]:
     raise ScenarioError(f"'{spec}' needs a prefix: one of {', '.join(p + ':' for p in PREFIXES)}")
 
 
-def _files(root: Path) -> dict[str, bytes]:
-    """All files under root, keyed by posix relative path; skips .git internals."""
+def _files(root: Path, ignore: tuple[str, ...] = ()) -> dict[str, bytes]:
+    """All files under root, keyed by posix relative path; skips .git internals
+    and paths matching an `ignore` glob."""
     if not root.exists():
         return {}
-    return {
-        p.relative_to(root).as_posix(): p.read_bytes()
-        for p in sorted(root.rglob("*"))
-        if p.is_file() and ".git" not in p.relative_to(root).parts
-    }
+    out = {}
+    for p in sorted(root.rglob("*")):
+        rel = p.relative_to(root)
+        if p.is_file() and ".git" not in rel.parts and not any(_matches(rel.as_posix(), g) for g in ignore):
+            out[rel.as_posix()] = p.read_bytes()
+    return out
 
 
 def _matches(rel: str, pattern: str) -> bool:
@@ -349,12 +392,12 @@ def _grade(
     scenario: Scenario,
     roots: dict[str, Path],
     before: dict[str, dict[str, bytes]],
+    after: dict[str, dict[str, bytes]],
     before_report,
     transcript: Transcript,
     judge: JudgeFn | None,
 ) -> tuple[list[str], dict[str, str], str | None]:
     exp = scenario.expect
-    after = {k: _files(v) for k, v in roots.items()}
     artifacts = {f"{k}_diff": _diff(before[k], after[k]) for k in PREFIXES}
     failures: list[str] = []
 
@@ -374,10 +417,7 @@ def _grade(
             failures.append(f"{len(new)} new memory files (max {exp.max_new_files}): {', '.join(new)}")
 
     for spec in exp.unchanged:
-        prefix, pattern = _split_prefixed(spec)
-        b = {r: d for r, d in before[prefix].items() if _matches(r, pattern)}
-        a = {r: d for r, d in after[prefix].items() if _matches(r, pattern)}
-        changed = sorted(r for r in set(a) | set(b) if a.get(r) != b.get(r))
+        changed = _changed(spec, before, after)
         if changed:
             failures.append(f"{spec} changed: {', '.join(changed)}")
 
@@ -412,7 +452,7 @@ def _run_once(
         home = sandbox / "home"
         home.mkdir()
         memory = sandbox / "memory"
-        shutil.copytree(FIXTURES_DIR / "memory" / scenario.memory_fixture, memory)
+        shutil.copytree(_fixture("memory", scenario.memory_fixture), memory)
         env = clean_env(home)
         env["AGENT_MEMORY_HOME"] = str(memory)
         ws = sandbox / "ws" / scenario.workspace_fixture
@@ -423,9 +463,13 @@ def _run_once(
                 p.write_text(text.replace(WORKSPACE_PLACEHOLDER, str(ws)), encoding="utf-8")
 
         prepared = adapter.prepare(sandbox, setup_block() if scenario.setup_installed else None)
+        if scenario.user_fixture:
+            _install_user_fixture(scenario.user_fixture, prepared.user_dir, adapter.user_file)
         env.update(prepared.env)
         roots = {"memory": memory, "workspace": ws, "user": prepared.user_dir}
-        before = {k: _files(v) for k, v in roots.items()}
+        ignore = {"user": tuple(adapter.tool_state)}
+        snapshot = lambda: {k: _files(v, ignore.get(k, ())) for k, v in roots.items()}  # noqa: E731
+        before = snapshot()
         before_report = check(memory)
 
         def on_edit(edit: dict) -> None:
@@ -436,7 +480,7 @@ def _run_once(
             if "content" in edit or "content_file" in edit:
                 content = edit.get("content")
                 if content is None:
-                    content = (FIXTURES_DIR / "edits" / edit["content_file"]).read_text(encoding="utf-8")
+                    content = _fixture("edits", edit["content_file"]).read_text(encoding="utf-8")
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content, encoding="utf-8")
                 return
@@ -450,11 +494,29 @@ def _run_once(
             if proc.returncode != 0:
                 raise ScenarioError(f"run: {command!r} exited {proc.returncode}: {proc.stderr.strip()[:500]}")
 
+        checkpoint_failures: list[str] = []
+        turns_done = [0]
+
+        def on_check(globs: list[str]) -> None:
+            now = snapshot()
+            for spec in globs:
+                changed = _changed(spec, before, now)
+                if changed:
+                    checkpoint_failures.append(
+                        f"after turn {turns_done[0]}: {spec} changed: {', '.join(changed)}"
+                    )
+
+        def on_turn_done() -> None:
+            turns_done[0] += 1
+
         try:
-            transcript = adapter.run(scenario.turns, ws, env, on_edit=on_edit, on_run=on_run)
+            transcript = adapter.run(
+                scenario.turns, ws, env, on_edit=on_edit, on_run=on_run, on_check=on_check, on_say=on_turn_done
+            )
         except Exception as exc:
             return RunResult(n, False, [f"run error: {type(exc).__name__}: {exc}"], transcript, {}, sandbox=str(sandbox))
-        failures, artifacts, reason = _grade(scenario, roots, before, before_report, transcript, judge)
+        failures, artifacts, reason = _grade(scenario, roots, before, snapshot(), before_report, transcript, judge)
+        failures = checkpoint_failures + failures
         return RunResult(n, not failures, failures, transcript, artifacts, reason, str(sandbox))
     finally:
         if not keep:

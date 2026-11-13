@@ -89,6 +89,23 @@ def _parse_stream(stdout: str) -> tuple[dict, list[str]]:
 class ClaudeAdapter(BaseAdapter):
     name = "claude"
     user_file = "CLAUDE.md"
+    tool_state = (
+        ".claude.json",
+        ".claude.json.*",
+        ".last-cleanup",
+        "backups/**",
+        "projects/**",
+        "policy-limits.json*",
+        "remote-settings.json",
+        "statsig/**",
+        "todos/**",
+        "shell-snapshots/**",
+        "session-env/**",
+        "file-history/**",
+        "debug/**",
+        "plans/**",
+        "cache/**",
+    )
 
     def __init__(
         self,
@@ -123,9 +140,12 @@ class ClaudeAdapter(BaseAdapter):
             cmd += ["--allowedTools", ",".join(self.allowed_tools)]
         if session_id:
             cmd += ["--resume", session_id]
-        # The memory store lives outside cwd; let file tools reach it.
+        # The memory store and the user-level dir live outside cwd; let file
+        # tools reach them, so "unchanged" means the agent chose not to edit.
         # Variadic flag, so the prompt goes on stdin, never positionally.
         cmd += ["--add-dir", env["AGENT_MEMORY_HOME"]]
+        if env.get("CLAUDE_CONFIG_DIR"):
+            cmd.append(env["CLAUDE_CONFIG_DIR"])
         return cmd
 
     def send(self, prompt, cwd, env, session_id):

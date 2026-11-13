@@ -76,11 +76,15 @@ class Prepared:
 
 EditFn = Callable[[dict], None]
 RunFn = Callable[[str], None]  # runs a shell command in the workspace (a user action)
+CheckFn = Callable[[list[str]], None]  # mid-run `unchanged` checkpoint
 
 
 class BaseAdapter:
     name = "base"
     user_file = "INSTRUCTIONS.md"  # user-level instructions file inside user_dir
+    # Globs (relative to user_dir) for the tool's own bookkeeping (sessions,
+    # caches, settings backups). Left out of user diffs and `user:` checks.
+    tool_state: tuple[str, ...] = ()
     last_payload: object = None  # send() may set this to the raw CLI payload
     last_actions: tuple[str, ...] | list[str] = ()  # send() may set this to the call's tool uses
 
@@ -102,6 +106,8 @@ class BaseAdapter:
         env: dict[str, str],
         on_edit: EditFn | None = None,
         on_run: RunFn | None = None,
+        on_check: CheckFn | None = None,
+        on_say: Callable[[], None] | None = None,
     ) -> Transcript:
         transcript = Transcript()
         session_id: str | None = None
@@ -113,6 +119,8 @@ class BaseAdapter:
                 transcript.session_ids.append(session_id)
                 transcript.raw.append(self.last_payload)
                 transcript.actions.append(list(self.last_actions))
+                if on_say is not None:
+                    on_say()
             elif "edit" in turn:
                 if on_edit is None:
                     raise RuntimeError("edit turn needs an on_edit callback")
@@ -121,6 +129,9 @@ class BaseAdapter:
                 if on_run is None:
                     raise RuntimeError("run turn needs an on_run callback")
                 on_run(turn["run"])
+            elif "unchanged" in turn:
+                if on_check is not None:
+                    on_check(turn["unchanged"])
             elif turn.get("new_session"):
                 session_id = None
         return transcript
