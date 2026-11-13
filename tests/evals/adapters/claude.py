@@ -122,8 +122,13 @@ class ClaudeAdapter(BaseAdapter):
         self.exec_fn = exec_fn or _exec
 
     def prepare(self, sandbox: Path, setup_block: str | None) -> Prepared:
-        prepared = super().prepare(sandbox, setup_block)
-        shutil.copytree(SKILL_DIR, prepared.user_dir / "skills" / "agent-memory")
+        prepared = super().prepare(sandbox, None)
+        skill_dir = prepared.user_dir / "skills" / "agent-memory"
+        shutil.copytree(SKILL_DIR, skill_dir)
+        if setup_block is not None:
+            (prepared.user_dir / self.user_file).write_text(
+                setup_block.replace("<SKILL_PATH>", str(skill_dir / "SKILL.md")), encoding="utf-8"
+            )
         (prepared.user_dir / "settings.json").write_text(
             json.dumps({"autoMemoryEnabled": False}) + "\n", encoding="utf-8"
         )
