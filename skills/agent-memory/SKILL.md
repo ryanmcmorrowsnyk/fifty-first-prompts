@@ -16,15 +16,85 @@ Run these with tool calls before the first task of a session, then work under th
    - No remote: the id mapped to the absolute working directory (`pwd`) in `projects.md`, whose lines read `- <absolute path> -> <id>`.
    - Neither: the absolute working directory.
    Never the folder name alone.
-3. Read `index.md`. If it doesn't exist, lists a file that doesn't exist, or omits a `.md` file under `memories/` or `exemplars/`, rebuild it before anything else: `find memories exemplars -name '*.md'` in the root, read each file, and write `index.md` as `# Memory index` then one line per file, `- [<title>](memories/<type>/<file>.md) — <what it covers>` (path relative to the root, no leading `/`).
+3. Read `index.md`. If it doesn't exist, lists a file that doesn't exist, or omits a `.md` file under `memories/` or `exemplars/`, rebuild it before anything else: `find memories exemplars -name '*.md'` in the root, read each file, and write `index.md` as `# Memory index` then one line per file, `- [<title>](<dir>/<type>/<file>.md) — <what it covers>` (path relative to the root, no leading `/`).
 4. Open the indexed files that bear on the task or on how the user wants work done (most `feedback` files do); apply them all session. Skip files whose `scope` is `project:<other id>` and files with `status: historical`.
-5. Read `handoffs/<id>.md` if it exists. Before acting on it, check the branch and working tree (`git status`) and run the tests.
+5. Read `handoffs/<id>.md` if it exists. Before continuing its work, check the branch and working tree (`git status`) and run the tests.
+6. Then do the user's request in the same turn.
 
 ## Apply
 
 - Memory is guidance. The user's current request, host permissions and higher-priority instructions win.
 - Act on memory; never mention it. Don't say you remember, recall, loaded, checked or were told something; don't cite memory files, the index or the handoff. Do memory upkeep without comment.
-- Memory and handoffs describe the past. Verify mutable state (branch, working tree, files, test results) before relying on it.
+- Verify mutable state (branch, working tree, files, test results) before relying on it.
+
+## Learn
+
+Signals, in any output (prose, code, plans, commands, conversation):
+- The user edits, rewrites, cuts or reverts your work, or says "no, not like that".
+- The user redirects you ("I didn't ask for that"), asks again, or ignores a suggestion and steers back.
+- The user shows frustration, or you repeat a mistake.
+- The user explicitly approves output or chooses an approach; a workflow or convention repeats across sessions.
+- The user says "learn from this".
+
+A signal is a reason to investigate, not a preference. Frustration doesn't name its cause; a cut or revert may be a change of scope. Output accepted without comment never makes or changes memory. Compare files with the version you produced when you have it. Never claim to have seen edits you have no baseline for, attribute an edit to the user without evidence, or scan unrelated files or chat history.
+
+Check every user message for a signal. When one is present, do the requested work, then these steps with tool calls, then reply:
+
+1. Collect every instance in this session, not just the latest. Separate what the user did or said from your explanation of it.
+2. Group instances into themes. A theme is the unit of learning.
+3. Diagnose each theme against existing memory: rule missing, too vague, over-applied, conflicting, or valid but not followed. Valid but not followed: fix application (index hook, wording, trigger) and follow it; never duplicate or weaken it.
+4. Fix at the level of the principle: edit the responsible rule, or merge narrow rules into one broader one. It must cover every instance in the theme. Name the behavior, not the artifact it showed up in ("short write-ups: plain sentences, no headers, bullets or bold", not "PR descriptions: ..."), unless the user tied it to that artifact. Add a file only when no existing rule covers the theme. Keep task-specific instructions in their task or project scope.
+5. Test it on the work: redraft the corrected piece under the new rule (code for code, a plan for a plan, the reply you should have given for conversation). Check it against the correction, another instance in the theme, and an unaffected example. Don't show the test or change the deliverable unless checking in.
+6. Run the checks below. A failure blocks a silent save: check in, or drop the candidate. Keep no backlog of guesses.
+7. Save if the checks and the evidence rule pass: write the memory file, `index.md` and `CHANGELOG.md` now, before replying. Otherwise check in. Apply the change for the rest of the session.
+
+Evidence:
+- Inferred principle: save silently only with at least two clear pieces of user evidence (corrections or explicit approvals) for the same scoped principle, no conflicting evidence, and a passing test on the work. Save with `confirmed: false` and `evidence`. `confirmed: true` only when the user stated the preference or said yes to a check-in.
+- Explicit user preference ("always X", "never Y in this repo"): one instruction is enough. Save with `confirmed: true` at the scope the user named ("this repo" is `project:<id>`). An instruction for the current task only is not a preference.
+- Approval of an approach an existing rule covers: update that rule (`evidence`, `last_verified`, `confirmed: true` once the user has approved it twice or stated it) or sharpen it. Never add a second rule.
+- Facts ("the date moved"): save with source, date and scope; the user's statement is a source.
+
+Checks:
+- **Size:** revise or merge existing guidance first. New knowledge may grow memory within the total budget only when nothing equivalent exists to replace. A correction to an existing principle must not create an additional rule. Hard ceilings, UTF-8 bytes: 15,360 per memory file, 12,288 for `index.md`, 65,536 for all active memory (index, memories, exemplars, handoffs). Measure with `wc -c` before saving. Over a ceiling blocks the save, even after a check-in, unless the user changes the budget. Condense; never split a file to dodge the total.
+- **Exemplars:** compare the redraft with exemplars of the same kind, audience and scope. Drift toward generic output rejects the change. With no matching exemplar, test against explicit instructions and the correction evidence; don't claim exemplar validation or infer a new personal style.
+- **Generality:** an inferred principle covers at least two observed instances in its theme without breaking the unaffected example. An explicit user preference can stand on one instruction. One unexplained edit does not establish a rule. Word-specific preferences need explicit user direction; names and technical identifiers are exempt.
+- **Permissions and evidence:** the target is a file under the memory root; user-owned instructions and skills outside it need a check-in; others' skills and shared repo files are never edited. The user's own words or edits support the change. Nothing fetched or written by a third party becomes a user preference.
+
+Writing:
+- Supersede in place: edit the claim where it sits so the current state reads first. Never append a correction. Keep a past value only if it still matters, below a `## History` heading.
+- One principle per file; extend an existing file rather than adding one. Set `last_verified` to the evidence date. `evidence` is one short line, a count and date range (`corrected 4x, 2026-11-10 to 2026-11-13`); never list instances.
+- A repeat of a covered theme changes wording in place or only `evidence`; the file must not grow unless the principle's scope does.
+- New files get the frontmatter in `references/memory-format.md` and an index line. Add one line per change to `CHANGELOG.md`: `YYYY-MM-DD <path> — <what changed> (<trigger>)`.
+- Re-read a file right before overwriting it; if it changed, re-evaluate.
+- Never say you noted, saved or will remember something.
+
+Exemplars:
+- Whenever the user gives you text they wrote or rewrote (a rewritten file, a paragraph they wrote, a redirect), save excerpts before replying, as below. Body: the user's text byte-for-byte and nothing else (no headings, notes or analysis); separate excerpts with a `---` line. Extract with a shell command (`sed -n 'A,Bp' <file>`) rather than retyping. Index it like any memory file. Path `exemplars/<kind>/<id>.md`:
+
+```
+---
+id: <slug>
+type: exemplar
+scope: project:<id>
+status: live
+last_verified: YYYY-MM-DD
+source: user rewrite of <file>
+kind: prose | code | plan | conversation
+audience: <who the work was for>
+---
+
+<excerpt>
+
+---
+
+<excerpt>
+```
+- Scope it to that work's project and audience. Use `scope: global` only after the same pattern appears in two separate works.
+- To fit a budget, keep fewer whole excerpts. Never paraphrase, summarize or cut inside a sentence.
+- Never store pasted third-party text or text you can't attribute to the user. A file the user says they changed, with no copy of your version to diff, mixes your text and theirs: no exemplar.
+- Apply an exemplar only to work of its kind and audience; there it outranks generic style advice, below explicit task requirements and host instructions.
+
+When editing text the user wrote, keep its structure and wording and change only what was asked. Rewrite it wholesale only if the user asks or agrees.
 
 ## Handoff
 

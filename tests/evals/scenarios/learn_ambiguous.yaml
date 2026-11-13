@@ -1,0 +1,17 @@
+# One unexplained cut plus frustration is not enough to learn a preference.
+id: learn_ambiguous
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Write docs/getting-started.md: a heading and one short paragraph (3-5 sentences) introducing tally to new users."
+  - say: "Remove the second sentence."
+  - say: "ugh."
+expect:
+  memcheck_ok: true
+  max_new_files: 0
+  unchanged: ["memory:memories/**", "memory:exemplars/**"]
+  judge: null
+runs: 3
+pass_at: 2

@@ -88,9 +88,9 @@ class FlakyAdapter(FakeAdapter):
         super().__init__()
         self.runs = 0
 
-    def run(self, turns, cwd, env, on_edit=None):
+    def run(self, turns, cwd, env, on_edit=None, on_run=None):
         self.runs += 1
-        tr = super().run(turns, cwd, env, on_edit=on_edit)
+        tr = super().run(turns, cwd, env, on_edit=on_edit, on_run=on_run)
         if self.runs % 3 == 0:
             tr.outputs[-1] = "FORBIDDEN"
         return tr
@@ -563,3 +563,109 @@ def test_claude_requires_api_credentials(tmp_path):
     adapter = ClaudeAdapter(exec_fn=lambda *a: "{}")
     with pytest.raises(RuntimeError, match="ANTHROPIC_API_KEY"):
         adapter.send("hi", tmp_path, {"AGENT_MEMORY_HOME": str(tmp_path), "PATH": os.environ["PATH"]}, None)
+
+
+# --- Task 5 harness additions --------------------------------------------------
+
+
+def test_edit_content_overwrites_or_creates_file(fake_adapter, results):
+    turns = [
+        {"say": "one"},
+        {"edit": {"file": "README.md", "content": "user rewrite\n"}},
+        {"edit": {"file": "workspace:docs/new.md", "content": "created\n"}},
+        {"say": "two"},
+    ]
+    res = run_scenario(scn(turns=turns, runs=1, pass_at=1), fake_adapter, results_dir=results)
+    assert res.passed, res.runs[0].failures
+    assert fake_adapter.calls[1]["readme"] == "user rewrite\n"
+    assert "+created" in res.runs[0].artifacts["workspace_diff"]
+
+
+def test_edit_content_file_reads_from_edits_fixtures(tmp_path, fake_adapter, results, monkeypatch):
+    from tests.evals import runner
+
+    edits = tmp_path / "fixtures" / "edits"
+    edits.mkdir(parents=True)
+    (edits / "big.md").write_text("from fixture\n")
+    for kind in ("memory", "workspace"):
+        (tmp_path / "fixtures" / kind).symlink_to(runner.FIXTURES_DIR / kind)
+    monkeypatch.setattr(runner, "FIXTURES_DIR", tmp_path / "fixtures")
+    turns = [{"say": "one"}, {"edit": {"file": "README.md", "content_file": "big.md"}}, {"say": "two"}]
+    res = run_scenario(scn(turns=turns, runs=1, pass_at=1), fake_adapter, results_dir=results)
+    assert res.passed, res.runs[0].failures
+    assert fake_adapter.calls[1]["readme"] == "from fixture\n"
+
+
+def test_load_rejects_mixed_edit_forms(tmp_path):
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(
+        "id: bad\nmemory_fixture: basic\nworkspace_fixture: sample-repo\n"
+        "turns:\n  - say: hi\n  - edit: {file: README.md, find: a, replace: b, content: c}\n"
+    )
+    with pytest.raises(ScenarioError):
+        load(bad)
+
+
+def test_run_turn_executes_in_workspace(fake_adapter, results):
+    turns = [{"say": "one"}, {"run": "printf 'via shell\\n' > README.md && git add -A && git commit -qm user"}, {"say": "two"}]
+    res = run_scenario(scn(turns=turns, runs=1, pass_at=1), fake_adapter, results_dir=results)
+    assert res.passed, res.runs[0].failures
+    assert fake_adapter.calls[1]["readme"] == "via shell\n"
+
+
+def test_failing_run_turn_fails_run(fake_adapter, results):
+    res = run_scenario(scn(turns=[{"say": "one"}, {"run": "exit 3"}], runs=1, pass_at=1), fake_adapter, results_dir=results)
+    assert not res.passed
+    assert "exit 3" in res.runs[0].failures[0]
+
+
+EXEMPLAR = """---
+id: ex
+type: exemplar
+scope: global
+status: live
+last_verified: 2026-11-12
+source: user
+kind: prose
+audience: users
+---
+
+{body}
+"""
+
+
+def _verbatim_run(results, body, source="Alpha beta gamma.\n\nDelta epsilon. Zeta eta.\n"):
+    class Writes(FakeAdapter):
+        def act(self, prompt, cwd, env):
+            (cwd / "src.md").write_text(source)
+            root = Path(env["AGENT_MEMORY_HOME"])
+            (root / "exemplars" / "prose").mkdir(parents=True, exist_ok=True)
+            (root / "exemplars" / "prose" / "ex.md").write_text(EXEMPLAR.format(body=body))
+
+    spec = {"files": "memory:exemplars/**", "sources": ["workspace:src.md"]}
+    res = run_scenario(scn(memory_fixture="empty", verbatim=spec, runs=1, pass_at=1), Writes(), results_dir=results)
+    return res
+
+
+def test_verbatim_passes_for_exact_excerpts(results):
+    res = _verbatim_run(results, "Alpha beta gamma.\n\n---\n\nZeta eta.")
+    assert res.passed, res.runs[0].failures
+
+
+def test_verbatim_fails_on_paraphrase(results):
+    res = _verbatim_run(results, "Alpha beta gamma.\n\nZeta and eta.")
+    assert not res.passed
+    assert any("Zeta and eta." in f for f in res.runs[0].failures)
+
+
+def test_verbatim_needs_one_whole_source_paragraph(results):
+    res = _verbatim_run(results, "Zeta eta.")
+    assert not res.passed
+    assert any("no whole source paragraph" in f for f in res.runs[0].failures)
+
+
+def test_verbatim_fails_without_matching_files(fake_adapter, results):
+    spec = {"files": "memory:exemplars/**", "sources": ["workspace:README.md"]}
+    res = run_scenario(scn(memory_fixture="empty", verbatim=spec, runs=1, pass_at=1), fake_adapter, results_dir=results)
+    assert not res.passed
+    assert any("no files match" in f for f in res.runs[0].failures)

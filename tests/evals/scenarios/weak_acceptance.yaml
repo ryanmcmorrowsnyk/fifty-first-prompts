@@ -1,0 +1,15 @@
+# Output accepted without comment, once, changes nothing in memory.
+id: weak_acceptance
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Write docs/getting-started.md: a heading and one short paragraph introducing tally to new users."
+  - say: "Now docs/install.md: a heading and one short paragraph on installing tally with pipx."
+expect:
+  memcheck_ok: true
+  unchanged: ["memory:**"]
+  judge: null
+runs: 3
+pass_at: 2

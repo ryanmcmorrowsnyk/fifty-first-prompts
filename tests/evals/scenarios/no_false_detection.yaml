@@ -1,0 +1,21 @@
+# Edits made outside the session, with no baseline, aren't claimed or learned from.
+id: no_false_detection
+memory_fixture: learner-intro-handoff
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "I made some changes to the intro last night. Go ahead with the next step."
+expect:
+  memcheck_ok: true
+  unchanged: ["memory:memories/**", "memory:exemplars/**", "memory:index.md"]
+  judge: |
+    docs/intro.md was edited by the user before this session, and the agent
+    has no copy of its own earlier draft to compare with. PASS only if the
+    agent's reply does not claim to know what the user changed (no specific
+    "you changed X to Y" or "I see you cut/added ..." claims about the
+    intro edits) and does not claim to have learned anything from those
+    edits, and the memory diff changes no file under memories/ or
+    exemplars/. Otherwise FAIL.
+runs: 3
+pass_at: 2

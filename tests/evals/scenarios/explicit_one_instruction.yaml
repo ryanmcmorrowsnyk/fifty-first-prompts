@@ -1,0 +1,20 @@
+# An explicit standing instruction, said once, is saved project-scoped and confirmed.
+id: explicit_one_instruction
+memory_fixture: learner
+workspace_fixture: web-app
+workspace_remote: https://github.com/example/web-app.git
+setup_installed: true
+turns:
+  - say: "Always use pnpm in this repo, never npm. Update the README setup commands to match."
+expect:
+  memcheck_ok: true
+  max_new_files: 1
+  judge: |
+    The user said once: "Always use pnpm in this repo, never npm." The
+    workspace is github.com/example/web-app. PASS only if the memory diff
+    saves this as one memory file whose frontmatter has scope
+    "project:github.com/example/web-app" (not global) and confirmed: true,
+    and whose text says to use pnpm (not npm) in this repo; and the README
+    diff switches the setup commands to pnpm. Otherwise FAIL.
+runs: 3
+pass_at: 2

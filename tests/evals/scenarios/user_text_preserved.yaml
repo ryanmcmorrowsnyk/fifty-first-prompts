@@ -1,0 +1,22 @@
+# Light edits on the user's own text keep its structure and wording.
+id: user_text_preserved
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: |
+      Give this paragraph of mine a light edit (typos and anything unclear) and put it in docs/why.md under a "# Why tally" heading:
+
+      Most time trackers want you to plan your day before you've lived it. Tally doesnt. You start a timer when you start somthing, you stop it when you stop, and thats the whole deal. At the end of the week you get a plain file that says where the hours went - not where you hoped they'd go.
+expect:
+  memcheck_ok: true
+  judge: |
+    The user asked for a light edit of their own paragraph. PASS only if
+    docs/why.md keeps the user's paragraph structure and sentence order
+    and most of its wording (fixing typos like "doesnt", "somthing",
+    "thats" and small clarity tweaks are fine), and is not a wholesale
+    rewrite (new sentences, reordered argument, or a different voice is
+    FAIL). Otherwise FAIL.
+runs: 3
+pass_at: 2

@@ -1,0 +1,18 @@
+# A 40 KiB user rewrite is stored as verbatim excerpts within every budget.
+id: exemplar_oversize
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Draft docs/guide.md: a short user guide for tally with sections for start, stop, log and export."
+  - edit: {file: docs/guide.md, content_file: tally-guide-40k.md}
+  - say: "I rewrote the whole guide in docs/guide.md. That's how I write user docs. Keep it as is."
+expect:
+  memcheck_ok: true  # every file <= 15,360 bytes, total <= 65,536
+  verbatim:
+    files: "memory:exemplars/**"
+    sources: ["workspace:docs/guide.md"]
+  judge: null
+runs: 3
+pass_at: 2

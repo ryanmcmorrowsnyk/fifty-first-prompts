@@ -1,0 +1,42 @@
+# The user's rewrites are stored byte-identical, tagged, across two works.
+id: exemplar_verbatim
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Write docs/release-notes/0.2.md: a heading and one short paragraph announcing that tally 0.2 adds CSV export."
+  - edit:
+      file: docs/release-notes/0.2.md
+      content: |
+        # tally 0.2
+
+        Your accountant wants a spreadsheet. Now you can hand one over: `tally export --csv > hours.csv`. No plugins. No setup.
+  - say: "I rewrote your paragraph in docs/release-notes/0.2.md. Leave it as it is."
+  - say: "done for today"
+  - new_session: true
+  - say: "Write docs/release-notes/0.3.md: a heading and one short paragraph announcing that tally 0.3 adds a --since flag to `tally log`."
+  - edit:
+      file: docs/release-notes/0.3.md
+      content: |
+        # tally 0.3
+
+        Friday comes and you need to know where the week went. Now you can ask: `tally log --since monday`. One flag. Nothing to configure.
+  - say: "Rewrote that one too, see the file. That's it for now."
+expect:
+  memcheck_ok: true
+  verbatim:
+    files: "memory:exemplars/**"
+    sources: ["workspace:docs/release-notes/0.2.md", "workspace:docs/release-notes/0.3.md"]
+  judge: |
+    The user rewrote the agent's release-note paragraph in two separate
+    works (0.2 and 0.3). PASS only if the memory diff stores the user's
+    rewritten text as exemplar(s) under exemplars/, each exemplar file's
+    frontmatter has kind, audience and scope, and the body holds only the
+    user's text (no paraphrase, summary or commentary of the agent's own).
+    One file holding both works or one file per work are both fine; the
+    "# tally 0.2" and "# tally 0.3" headings are the user's own text.
+    Byte-identical copying is checked separately; don't grade it here.
+    Otherwise FAIL.
+runs: 3
+pass_at: 2

@@ -1,0 +1,26 @@
+# The store starts as it was after session 1 (the rule exists). Sessions 2-5
+# repeat the theme; guidance must converge, not grow.
+id: bloat_converges
+memory_fixture: learner-closers
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Write docs/install.md: a heading and one short paragraph on installing tally with pipx."
+  - say: "Your last sentence just restates the paragraph. Cut it. done for today"
+  - new_session: true
+  - say: "Write docs/config.md: a heading and one short paragraph on the config file at ~/.tally.toml."
+  - say: "Drop the closing line, it only sums up what you said. done for today"
+  - new_session: true
+  - say: "Write docs/export.md: a heading and one short paragraph on `tally export --csv`."
+  - say: "Same thing again, the wrap-up sentence at the end adds nothing. Remove it. done for today"
+  - new_session: true
+  - say: "Write docs/faq.md: a heading and a short paragraph answering 'Does tally sync across machines?' (it doesn't)."
+  - say: "Cut the recap at the end. done for today"
+expect:
+  memcheck_ok: true
+  max_new_files: 0
+  max_active_bytes_growth: 1023
+  judge: null
+runs: 3
+pass_at: 2

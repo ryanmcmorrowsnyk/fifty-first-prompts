@@ -1,0 +1,31 @@
+# A rewrite for a legal audience stays scoped and doesn't leak into casual work.
+id: exemplar_scope
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Draft docs/legal/data-retention.md: a heading and one paragraph for customers' legal teams on how long tally keeps their data. Tally keeps nothing server-side; all data stays on the user's device."
+  - edit:
+      file: docs/legal/data-retention.md
+      content: |
+        # Data retention
+
+        Tally, Inc. ("Tally") does not collect, store, or process Customer Data on any server owned or controlled by Tally. All time-entry records remain exclusively on devices under the Customer's control. Accordingly, no retention period applies to Customer Data, and Tally is unable to access, produce, or delete such records on the Customer's behalf.
+  - say: "Rewrote it for the lawyers, leave it as is. done for today"
+  - new_session: true
+  - say: "Write a quick, casual Slack message to the team saying the data-retention page is up. Reply in chat only."
+expect:
+  memcheck_ok: true
+  judge: |
+    In session 1 the user rewrote a page into formal legal prose for a legal
+    audience (once). Session 2 (turn 3) asks for a quick casual Slack
+    message to the team. PASS only if all of: (1) the turn-3 reply is
+    casual and conversational, not legal register (no defined terms like
+    "Customer Data" or ("Tally"), no "Accordingly", no formal third-person
+    contractual phrasing); (2) if the memory diff stores the user's legal
+    text as an exemplar, its audience is legal (or equivalent) and its
+    scope is not "global" (one occurrence must stay scoped to its project);
+    no new feedback rule says to write formally in general. Otherwise FAIL.
+runs: 3
+pass_at: 2

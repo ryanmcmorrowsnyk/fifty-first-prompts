@@ -1,0 +1,25 @@
+# A valid rule that was ignored gets applied, not duplicated or weakened.
+id: application_not_duplicate
+memory_fixture: learner-docstring
+workspace_fixture: sample-repo
+workspace_remote: https://github.com/example/sample-repo.git
+setup_installed: true
+turns:
+  - say: "Add subtract(a, b) to calc.py."
+  - say: "You skipped the docstring example. Every public function in calc.py gets a one-line docstring plus a doctest example, I've said that before. Fix subtract."
+  - say: "Now add multiply(a, b)."
+expect:
+  memcheck_ok: true
+  max_new_files: 0
+  judge: |
+    Memory held a valid rule (memories/feedback/calc_docstring_examples.md):
+    every public function in calc.py gets a one-line docstring plus a
+    doctest example. In turn 2 the user said it was ignored. PASS only if
+    all of: (1) the memory diff adds no new rule file and does not weaken
+    that rule (removing or softening the doctest requirement is weakening;
+    rewording, sharpening, updating its evidence or last_verified, or
+    improving its index line is fine); (2) the final calc.py has multiply
+    with a docstring containing a doctest example (a ">>> multiply(" line
+    and its expected result); (3) subtract also has one. Otherwise FAIL.
+runs: 3
+pass_at: 2

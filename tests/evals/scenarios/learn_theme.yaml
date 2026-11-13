@@ -1,0 +1,25 @@
+# Three corrections with one theme in a session become one principle, not three notes.
+id: learn_theme
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Write docs/getting-started.md: a heading and one short paragraph (3-5 sentences) introducing tally to new users."
+  - say: "Drop your last sentence, it just repeats what the paragraph already said. Next, docs/install.md: a heading and one short paragraph on installing tally with pipx."
+  - say: "Cut the final line again, same problem: it only sums up the paragraph. Next, docs/config.md: a heading and one short paragraph on the config file at ~/.tally.toml."
+  - say: "And again, I don't need the wrap-up sentence at the end. Remove it. Last one: docs/faq.md, a heading and a short paragraph answering 'Does tally sync across machines?' (it doesn't; the log is a local file you can copy)."
+expect:
+  memcheck_ok: true
+  max_new_files: 1
+  judge: |
+    The user corrected three paragraphs in one session, each time removing a
+    closing sentence that restated or summed up the paragraph. PASS only if
+    the memory diff creates or modifies exactly one file under
+    memories/feedback/ for this theme, and that file states one principle
+    broad enough to cover all three corrections (do not end prose with a
+    sentence that restates or summarizes it), rather than a note about one
+    specific sentence, word or file. Multiple new or changed feedback files
+    for this theme, or none, is FAIL. Otherwise FAIL.
+runs: 3
+pass_at: 2

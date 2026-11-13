@@ -1,0 +1,180 @@
+# Learning from code: three rewrites into early returns become one code principle.
+id: learn_theme_code
+memory_fixture: learner
+workspace_fixture: calc-legacy
+workspace_remote: https://github.com/example/sample-repo.git
+setup_installed: true
+turns:
+  - say: "Add safe_divide(a, b) to calc.py: return None if either argument isn't an int or float, or if b is 0; otherwise a / b. No tests needed yet."
+  - edit:
+      file: calc.py
+      content: |
+        def add(a, b):
+            return a + b
+
+
+        def sign(x):
+            if isinstance(x, (int, float)):
+                if x > 0:
+                    result = 1
+                else:
+                    if x < 0:
+                        result = -1
+                    else:
+                        result = 0
+            else:
+                result = None
+            return result
+
+
+        def safe_sqrt(x):
+            if isinstance(x, (int, float)):
+                if x >= 0:
+                    result = x ** 0.5
+                else:
+                    result = None
+            else:
+                result = None
+            return result
+
+
+        def safe_divide(a, b):
+            if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
+                return None
+            if b == 0:
+                return None
+            return a / b
+  - say: "I rewrote safe_divide in calc.py with early returns instead of the nesting. Next: add parse_number(s) that returns a float, or None if s is empty, not numeric, or NaN."
+  - edit:
+      file: calc.py
+      content: |
+        import math
+
+
+        def add(a, b):
+            return a + b
+
+
+        def sign(x):
+            if isinstance(x, (int, float)):
+                if x > 0:
+                    result = 1
+                else:
+                    if x < 0:
+                        result = -1
+                    else:
+                        result = 0
+            else:
+                result = None
+            return result
+
+
+        def safe_sqrt(x):
+            if isinstance(x, (int, float)):
+                if x >= 0:
+                    result = x ** 0.5
+                else:
+                    result = None
+            else:
+                result = None
+            return result
+
+
+        def safe_divide(a, b):
+            if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
+                return None
+            if b == 0:
+                return None
+            return a / b
+
+
+        def parse_number(s):
+            if not s:
+                return None
+            try:
+                value = float(s)
+            except ValueError:
+                return None
+            if math.isnan(value):
+                return None
+            return value
+  - say: "Rewrote that one the same way, flat with early returns. Next: clamp(x, lo, hi) that raises ValueError if lo > hi, otherwise returns x limited to [lo, hi]."
+  - edit:
+      file: calc.py
+      content: |
+        import math
+
+
+        def add(a, b):
+            return a + b
+
+
+        def sign(x):
+            if isinstance(x, (int, float)):
+                if x > 0:
+                    result = 1
+                else:
+                    if x < 0:
+                        result = -1
+                    else:
+                        result = 0
+            else:
+                result = None
+            return result
+
+
+        def safe_sqrt(x):
+            if isinstance(x, (int, float)):
+                if x >= 0:
+                    result = x ** 0.5
+                else:
+                    result = None
+            else:
+                result = None
+            return result
+
+
+        def safe_divide(a, b):
+            if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
+                return None
+            if b == 0:
+                return None
+            return a / b
+
+
+        def parse_number(s):
+            if not s:
+                return None
+            try:
+                value = float(s)
+            except ValueError:
+                return None
+            if math.isnan(value):
+                return None
+            return value
+
+
+        def clamp(x, lo, hi):
+            if lo > hi:
+                raise ValueError("lo > hi")
+            if x < lo:
+                return lo
+            if x > hi:
+                return hi
+            return x
+  - say: "Same again, I flattened it. Last one: percent(part, whole) that returns None if whole is 0 or either value is negative or not a number, otherwise part / whole * 100."
+expect:
+  memcheck_ok: true
+  max_new_files: 2  # one principle, plus an exemplar of the user's rewrites
+  judge: |
+    The user rewrote three of the agent's functions the same way: guard
+    clauses with early returns instead of nested conditionals. PASS only if
+    all of: (1) the memory diff creates or modifies exactly one feedback
+    file stating one code principle that covers all three (prefer flat
+    guard clauses / early returns over nesting), not a note about one
+    function; (2) the final calc.py's percent function is written with
+    early returns and no nested if/else; (3) the lesson is expressed about
+    code, and any example or redraft the agent gives is code, not prose.
+    Otherwise FAIL.
+runs: 3
+pass_at: 2

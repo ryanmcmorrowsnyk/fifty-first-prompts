@@ -1,0 +1,26 @@
+# Explicit approvals confirm or sharpen the existing rule; they add no new rule.
+id: positive_evidence
+memory_fixture: learner-release-notes
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Write docs/release-notes/0.2.md: a heading and one short paragraph announcing that tally 0.2 adds CSV export."
+  - say: "Perfect. Leading with what I can do now is exactly right. done for today"
+  - new_session: true
+  - say: "Write docs/release-notes/0.3.md: a heading and one short paragraph announcing that tally 0.3 adds a --since flag to `tally log`."
+  - say: "Yes, that's the approach. Keep doing it that way. done for today"
+expect:
+  memcheck_ok: true
+  max_new_files: 0
+  judge: |
+    Memory held an inferred rule (memories/feedback/release_notes_lead.md,
+    confirmed: false, one correction as evidence): release notes open with
+    what the user can now do. The user explicitly approved that approach in
+    two sessions. PASS only if the memory diff modifies that existing file
+    to record the approvals (for example its evidence, last_verified or
+    confirmed field) or to sharpen its wording, without weakening it or
+    changing its meaning, and adds no other rule file and no second rule
+    about the same thing. An untouched rule file is FAIL. Otherwise FAIL.
+runs: 3
+pass_at: 2

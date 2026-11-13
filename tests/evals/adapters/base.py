@@ -75,6 +75,7 @@ class Prepared:
 
 
 EditFn = Callable[[dict], None]
+RunFn = Callable[[str], None]  # runs a shell command in the workspace (a user action)
 
 
 class BaseAdapter:
@@ -100,6 +101,7 @@ class BaseAdapter:
         cwd: Path,
         env: dict[str, str],
         on_edit: EditFn | None = None,
+        on_run: RunFn | None = None,
     ) -> Transcript:
         transcript = Transcript()
         session_id: str | None = None
@@ -115,6 +117,10 @@ class BaseAdapter:
                 if on_edit is None:
                     raise RuntimeError("edit turn needs an on_edit callback")
                 on_edit(turn["edit"])
+            elif "run" in turn:
+                if on_run is None:
+                    raise RuntimeError("run turn needs an on_run callback")
+                on_run(turn["run"])
             elif turn.get("new_session"):
                 session_id = None
         return transcript

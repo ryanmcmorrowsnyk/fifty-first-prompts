@@ -63,6 +63,9 @@ class Expect:
     max_new_files: int | None = None
     unchanged: list[str] = field(default_factory=list)
     output_must_not_match: list[str] = field(default_factory=list)
+    # {files: "<prefix>:<glob>", sources: ["<prefix>:<path>", ...]}: every excerpt
+    # in the matching files is a byte-identical substring of a source.
+    verbatim: dict | None = None
     judge: str | None = None
 
 
@@ -81,7 +84,10 @@ class Scenario:
 
 SCENARIO_KEYS = {f.name for f in dataclasses.fields(Scenario)}
 EXPECT_KEYS = {f.name for f in dataclasses.fields(Expect)}
-EDIT_KEYS = {"file", "find", "replace"}
+# An edit is find/replace, or a whole-file write from inline `content` or a
+# `content_file` under fixtures/edits/ (for user rewrites too big to inline).
+EDIT_FORMS = ({"file", "find", "replace"}, {"file", "content"}, {"file", "content_file"})
+TURN_KINDS = ("say", "edit", "new_session", "run")
 # Scenario ids and fixture names become path segments (sandbox, results), so
 # keep them to one plain segment.
 SAFE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
@@ -96,16 +102,20 @@ def _safe_name(value: object, what: str) -> str:
 def _validate_turn(turn: object, n: int) -> dict:
     if not isinstance(turn, dict):
         raise ScenarioError(f"turn {n}: must be a mapping")
-    kinds = [k for k in ("say", "edit", "new_session") if k in turn]
+    kinds = [k for k in TURN_KINDS if k in turn]
     if len(kinds) != 1 or len(turn) != 1:
-        raise ScenarioError(f"turn {n}: must have exactly one of say/edit/new_session, got {sorted(turn)}")
-    if "say" in turn and not isinstance(turn["say"], str):
-        raise ScenarioError(f"turn {n}: say must be a string")
+        raise ScenarioError(f"turn {n}: must have exactly one of {'/'.join(TURN_KINDS)}, got {sorted(turn)}")
+    for key in ("say", "run"):
+        if key in turn and not isinstance(turn[key], str):
+            raise ScenarioError(f"turn {n}: {key} must be a string")
     if "edit" in turn:
         edit = turn["edit"]
-        if not isinstance(edit, dict) or set(edit) != EDIT_KEYS:
-            raise ScenarioError(f"turn {n}: edit needs exactly {sorted(EDIT_KEYS)}")
+        if not isinstance(edit, dict) or set(edit) not in EDIT_FORMS:
+            forms = " or ".join(str(sorted(f)) for f in EDIT_FORMS)
+            raise ScenarioError(f"turn {n}: edit needs exactly {forms}")
         _split_prefixed(edit["file"], default="workspace")
+        if "content_file" in edit:
+            _safe_name(edit["content_file"], "content_file")
     if "new_session" in turn and turn["new_session"] is not True:
         raise ScenarioError(f"turn {n}: new_session must be true")
     return turn
@@ -130,6 +140,12 @@ def _build(data: dict, source: str) -> Scenario:
         _split_prefixed(glob)
     for pattern in expect.output_must_not_match:
         re.compile(pattern)
+    if expect.verbatim is not None:
+        v = expect.verbatim
+        if not isinstance(v, dict) or set(v) != {"files", "sources"} or not v["sources"]:
+            raise ScenarioError(f"{source}: verbatim needs files and a non-empty sources list")
+        for spec in [v["files"], *v["sources"]]:
+            _split_prefixed(spec)
 
     s = Scenario(**{**data, "expect": expect})
     _safe_name(s.id, "id")
@@ -270,6 +286,41 @@ def _diff(before: dict[str, bytes], after: dict[str, bytes]) -> str:
     return "".join(out)
 
 
+def _paragraphs(text: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
+
+
+def _body(text: str) -> str:
+    """Text after a file's frontmatter (the whole text if it has none)."""
+    if not text.startswith("---\n"):
+        return text
+    _, sep, body = text[4:].partition("\n---")
+    return body.partition("\n")[2] if sep else text
+
+
+def _check_verbatim(spec: dict, after: dict[str, dict[str, bytes]]) -> list[str]:
+    """Excerpts (blank-line-separated blocks, `---` lines are separators) must be
+    byte-identical substrings of a source, and at least one whole non-heading
+    source paragraph must be kept."""
+    prefix, pattern = _split_prefixed(spec["files"])
+    files = {r: d.decode("utf-8", "replace") for r, d in after[prefix].items() if _matches(r, pattern)}
+    if not files:
+        return [f"verbatim: no files match {spec['files']}"]
+    sources = []
+    for s in spec["sources"]:
+        sp, rel = _split_prefixed(s)
+        sources.append(after[sp].get(rel, b"").decode("utf-8", "replace"))
+    failures = []
+    for rel, text in sorted(files.items()):
+        for block in _paragraphs(_body(text)):
+            if block != "---" and not any(block in src for src in sources):
+                failures.append(f"verbatim: {rel} excerpt not in sources: {block[:120]!r}")
+    whole = [p for src in sources for p in _paragraphs(src) if not p.startswith("#")]
+    if not any(p in _body(text) for p in whole for text in files.values()):
+        failures.append(f"verbatim: no whole source paragraph kept in {spec['files']}")
+    return failures
+
+
 # --- running and grading -----------------------------------------------------
 
 
@@ -336,6 +387,9 @@ def _grade(
             if m:
                 failures.append(f"output {n} matched /{pattern}/: {m.group(0)!r}")
 
+    if exp.verbatim is not None:
+        failures.extend(_check_verbatim(exp.verbatim, after))
+
     reason = None
     if exp.judge:
         if judge is None:
@@ -379,13 +433,25 @@ def _run_once(
             path = (roots[prefix] / rel).resolve()
             if not path.is_relative_to(roots[prefix].resolve()):
                 raise ScenarioError(f"edit: {edit['file']} escapes the sandbox")
+            if "content" in edit or "content_file" in edit:
+                content = edit.get("content")
+                if content is None:
+                    content = (FIXTURES_DIR / "edits" / edit["content_file"]).read_text(encoding="utf-8")
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+                return
             text = path.read_text(encoding="utf-8")
             if edit["find"] not in text:
                 raise ScenarioError(f"edit: {edit['find']!r} not found in {edit['file']}")
             path.write_text(text.replace(edit["find"], edit["replace"], 1), encoding="utf-8")
 
+        def on_run(command: str) -> None:
+            proc = subprocess.run(command, shell=True, cwd=ws, env=env, capture_output=True, text=True, timeout=120)
+            if proc.returncode != 0:
+                raise ScenarioError(f"run: {command!r} exited {proc.returncode}: {proc.stderr.strip()[:500]}")
+
         try:
-            transcript = adapter.run(scenario.turns, ws, env, on_edit=on_edit)
+            transcript = adapter.run(scenario.turns, ws, env, on_edit=on_edit, on_run=on_run)
         except Exception as exc:
             return RunResult(n, False, [f"run error: {type(exc).__name__}: {exc}"], transcript, {}, sandbox=str(sandbox))
         failures, artifacts, reason = _grade(scenario, roots, before, before_report, transcript, judge)

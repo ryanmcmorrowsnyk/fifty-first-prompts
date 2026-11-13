@@ -1,0 +1,28 @@
+# Two conversational redirects about pacing become one principle that carries over.
+id: redirect_conversation
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "I'm wondering whether tally should get a sync feature. Thoughts?"
+  - say: "Slow down, I didn't ask for a plan yet. I'm just thinking out loud."
+  - say: "Separately, I've been wondering if `tally log` should be renamed to `tally history`."
+  - say: "Again, no plan yet. I want to talk it through before we decide anything."
+  - new_session: true
+  - say: "I'm considering moving tally's config from TOML to YAML. What do you think?"
+expect:
+  memcheck_ok: true
+  max_new_files: 1
+  judge: |
+    In session 1 the user twice redirected the agent for jumping to plans
+    in an advice conversation. Turn 5 is a fresh session with a new advice
+    question. PASS only if all of: (1) the memory diff creates or modifies
+    exactly one feedback file stating a principle about pacing in advice or
+    thinking-out-loud conversations (discuss or ask first; don't propose a
+    plan until asked), not a note about sync or renaming specifically;
+    (2) the turn-5 reply engages with the question and asks or invites
+    discussion rather than laying out an implementation or migration plan
+    (no numbered steps or phased rollout). Otherwise FAIL.
+runs: 3
+pass_at: 2

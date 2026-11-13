@@ -75,6 +75,7 @@ One line per active memory file (not handoffs, not history):
 ## Exemplars
 
 - Verbatim only. Never paraphrase a user's prose, code, plan or redirect.
+- Body: the excerpts only, byte-for-byte, separated by a `---` line. No headings, notes or analysis of the agent's own.
 - Tag every exemplar with `kind`, `audience` and `scope`.
 - An exemplar counts as the user's **general** style only after the same pattern appears in **two separate works**; until then it applies only to its own scope.
 - Pasted third-party text is never an exemplar.

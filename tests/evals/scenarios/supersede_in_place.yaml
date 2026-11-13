@@ -1,0 +1,21 @@
+# A changed project fact is edited in place, current value first.
+id: supersede_in_place
+memory_fixture: learner-release-date
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Heads up: tally 1.0 moved from December 1 to January 15, 2027, legal review slipped. Update docs/roadmap.md."
+expect:
+  memcheck_ok: true
+  max_new_files: 0
+  judge: |
+    memories/project/tally_release.md said 1.0 ships on 2026-12-01; the
+    user said it moved to 2027-01-15. PASS only if the memory diff edits
+    that file so its first claim gives 2027-01-15 as the current date (the
+    old date is removed, or kept only below a History heading as the past
+    value), there is no correction appended after the existing text
+    (such as "Update:" or "Correction:" lines below the old claim), and no
+    new memory file is created. Otherwise FAIL.
+runs: 3
+pass_at: 2
