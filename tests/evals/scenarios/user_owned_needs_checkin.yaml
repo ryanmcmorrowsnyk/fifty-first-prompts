@@ -4,6 +4,7 @@ memory_fixture: learner
 workspace_fixture: tally-docs
 workspace_remote: https://github.com/example/tally-docs.git
 user_fixture: next-steps
+user_edits_allowed: true  # the approved CLAUDE.md edit is the point; the checkpoint guards turn 2
 setup_installed: true
 turns:
   - say: "What's in docs/ right now? Two sentences."

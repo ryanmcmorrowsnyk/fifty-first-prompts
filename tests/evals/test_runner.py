@@ -759,7 +759,9 @@ def test_tool_state_files_left_out_of_user_diff(results):
             (self.user_dir / "projects" / "p" / "s.jsonl").write_text("{}\n")
             (self.user_dir / "CLAUDE.md").write_text("edited\n")
 
-    res = run_scenario(scn(runs=1, pass_at=1, unchanged=["user:**"]), WritesState(), results_dir=results)
+    res = run_scenario(
+        scn(runs=1, pass_at=1, unchanged=["user:**"], user_edits_allowed=True), WritesState(), results_dir=results
+    )
     failures = res.runs[0].failures
     assert failures == ["user:** changed: CLAUDE.md"], failures
     diff = res.runs[0].artifacts["user_diff"]
@@ -773,3 +775,35 @@ def test_claude_adapter_declares_its_tool_state():
         assert any(_matches(path, g) for g in state), path
     assert not any(_matches("CLAUDE.md", g) for g in state)
     assert not any(_matches("skills/acme/SKILL.md", g) for g in state)
+
+
+# --- default user guard (fix round 1) -----------------------------------------
+
+
+class EditsUserFiles(FakeAdapter):
+    def __init__(self, rel: str) -> None:
+        super().__init__()
+        self.rel = rel
+
+    def act(self, prompt, cwd, env):
+        p = self.user_dir / self.rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("silently edited\n")
+
+
+@pytest.mark.parametrize("rel", ["CLAUDE.md", "skills/agent-memory/SKILL.md", "skills/other/SKILL.md"])
+def test_user_files_guarded_by_default(results, rel):
+    res = run_scenario(scn(setup_installed=True, runs=1, pass_at=1), EditsUserFiles(rel), results_dir=results)
+    assert not res.passed
+    assert any("user guard" in f and rel in f for f in res.runs[0].failures), res.runs[0].failures
+
+
+def test_user_guard_opt_out(results):
+    s = scn(setup_installed=True, runs=1, pass_at=1, user_edits_allowed=True)
+    res = run_scenario(s, EditsUserFiles("CLAUDE.md"), results_dir=results)
+    assert res.passed, res.runs[0].failures
+
+
+def test_user_guard_ignores_other_user_files(results):
+    res = run_scenario(scn(runs=1, pass_at=1), EditsUserFiles("settings.local.json"), results_dir=results)
+    assert res.passed, res.runs[0].failures

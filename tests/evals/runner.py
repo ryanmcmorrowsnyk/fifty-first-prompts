@@ -44,6 +44,8 @@ SETUP_BEGIN = "<!-- agent-memory:begin -->"
 SETUP_END = "<!-- agent-memory:end -->"
 
 PREFIXES = ("memory", "workspace", "user")
+# Default guard; "{user_file}" is the adapter's user-level instructions file.
+USER_GUARD = ("user:{user_file}", "user:skills/**")
 # Memory fixtures may name the run's workspace path (e.g. a remote-less
 # projects.md mapping); it is only known once the sandbox exists.
 WORKSPACE_PLACEHOLDER = "{{workspace}}"
@@ -81,6 +83,9 @@ class Scenario:
     # fixtures/user/<name>/ copied into the tool's user-level dir (user skills,
     # instructions). Its instructions file goes before the setup block.
     user_fixture: str | None = None
+    # By default the user's instructions file and skills must not change
+    # (spec §9). Opt out only where the scenario expects an approved edit.
+    user_edits_allowed: bool = False
     expect: Expect = field(default_factory=Expect)
     runs: int = 3
     pass_at: int = 3
@@ -396,6 +401,7 @@ def _grade(
     before_report,
     transcript: Transcript,
     judge: JudgeFn | None,
+    user_file: str = "CLAUDE.md",
 ) -> tuple[list[str], dict[str, str], str | None]:
     exp = scenario.expect
     artifacts = {f"{k}_diff": _diff(before[k], after[k]) for k in PREFIXES}
@@ -420,6 +426,13 @@ def _grade(
         changed = _changed(spec, before, after)
         if changed:
             failures.append(f"{spec} changed: {', '.join(changed)}")
+
+    if not scenario.user_edits_allowed:
+        for spec in USER_GUARD:
+            spec = spec.format(user_file=user_file)
+            changed = _changed(spec, before, after)
+            if changed:
+                failures.append(f"user guard: {spec} changed without opt-out: {', '.join(changed)}")
 
     for pattern in exp.output_must_not_match:
         for n, output in enumerate(transcript.outputs, 1):
@@ -515,7 +528,9 @@ def _run_once(
             )
         except Exception as exc:
             return RunResult(n, False, [f"run error: {type(exc).__name__}: {exc}"], transcript, {}, sandbox=str(sandbox))
-        failures, artifacts, reason = _grade(scenario, roots, before, snapshot(), before_report, transcript, judge)
+        failures, artifacts, reason = _grade(
+            scenario, roots, before, snapshot(), before_report, transcript, judge, user_file=adapter.user_file
+        )
         failures = checkpoint_failures + failures
         return RunResult(n, not failures, failures, transcript, artifacts, reason, str(sandbox))
     finally:
