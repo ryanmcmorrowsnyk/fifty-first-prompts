@@ -64,7 +64,7 @@ Writing:
 - Supersede in place: edit the claim where it sits so the current state reads first. Never append a correction. Keep a past value only if it still matters, below a `## History` heading.
 - One principle per file; extend an existing file rather than adding one. Set `last_verified` to the evidence date. `evidence` is one short line, a count and date range (`corrected 4x, 2026-11-10 to 2026-11-13`); never list instances.
 - A repeat of a covered theme changes wording in place or only `evidence`; the file must not grow unless the principle's scope does.
-- New files get the frontmatter in `references/memory-format.md` and an index line. Add one line per change to `CHANGELOG.md`: `YYYY-MM-DD <id> <action:create|modify|merge|retire|delete|restore> — <why> (evidence: <short>)`.
+- New files get the frontmatter in `references/memory-format.md` and an index line. Add one line per change to `CHANGELOG.md`: `YYYY-MM-DD <id> <action:create|modify|merge|retire|delete|restore> — <why> (evidence: <short>; snapshot: <stamp|none>)`.
 - Every write, even a one-line edit or an explicit preference, starts with reading `references/history.md` and copying each file it changes: `cp <file> history/$(date +%Y%m%d-%H%M%S)-<id>.md`.
 - Re-read a file right before overwriting it; if it changed, re-evaluate and keep the other change. Never overwrite silently.
 - Never say you noted, saved or will remember something.

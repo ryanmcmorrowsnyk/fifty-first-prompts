@@ -72,7 +72,7 @@ One line per active memory file (not handoffs, not history):
 | Each file under `handoffs/` | 2,048 (2 KiB) |
 | Active memory total: `index.md` + `memories/**` + `exemplars/**` + `handoffs/**` | 65,536 (64 KiB) |
 
-`history/` is excluded from every budget and is never loaded into context. These are ceilings, not targets: condense or merge before adding, never split a file to dodge the total budget. Run `memcheck.check()` after any write; a failing result blocks the save.
+`history/` is excluded from every budget and is never loaded into context. These are ceilings, not targets: condense or merge before adding, never split a file to dodge the total budget. After any write, check sizes with `wc -c` against these budgets; a write over any budget blocks the save.
 
 ## Exemplars
 

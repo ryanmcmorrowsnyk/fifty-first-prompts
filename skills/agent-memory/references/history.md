@@ -10,7 +10,8 @@ One memory-writing session at a time. A save is one logical change: its memory f
 2. Retire, in this change, every stale rule the size check in SKILL.md found (see Retire).
 3. Snapshot. Before you overwrite, move or delete a file under `memories/` or `exemplars/`, or `index.md`, copy it byte for byte: `cp <file> history/<YYYYMMDD-HHMMSS>-<id>.md` (`<id>` is the file's frontmatter `id`; `index` for `index.md`). Take the stamp once (`date +%Y%m%d-%H%M%S`) and use it for every file in the change. A new file has no snapshot.
 4. Write the files, then add one line per changed memory file to `CHANGELOG.md`:
-   `YYYY-MM-DD <id> <action:create|modify|merge|retire|delete|restore> — <why> (evidence: <short>)`
+   `YYYY-MM-DD <id> <action:create|modify|merge|retire|delete|restore> — <why> (evidence: <short>; snapshot: <stamp|none>)`
+   `<stamp>` is this change's snapshot stamp; `none` for a create.
 5. If any write fails, `cp` the snapshots back, remove files the change created, and tell the user the save failed. Never report a failed or unreconciled save as done.
 6. Prune (Retention), then commit in git mode.
 
@@ -21,7 +22,7 @@ One memory-writing session at a time. A save is one logical change: its memory f
 1. Find the change in `CHANGELOG.md`: the latest line for "undo that", else the lines whose id or why match X.
 2. Snapshot the current files (Every save, step 3), then reverse it:
    - `create`: remove the file and its index line. Log `delete`.
-   - `modify`, `merge`, `retire`, `delete`: `cp` the snapshot of that id taken for that change (the newest stamp at or before the line's date) back to the file's path, byte for byte. Put back its index line as it reads in the same-stamp `index` snapshot. Log `restore`.
+   - `modify`, `merge`, `retire`, `delete`: `cp` `history/<stamp>-<id>.md`, using the stamp on that line back to the file's path, byte for byte. Put back its index line as it reads in the same-stamp `index` snapshot. Log `restore`.
 3. "Forget what you learned about X": undo only what was learned (lines whose evidence is corrections or inference); keep what the user stated. If nothing they stated remains, remove the file.
 4. In the reply, say in plain words what changed and what stayed ("I dropped the short-subject rule for commit messages and kept the conventional prefixes"). No paths or file names.
 
@@ -39,12 +40,13 @@ Undo works while the snapshot is kept (Retention).
 ## Retention
 
 - Snapshots: keep every snapshot under 90 days old and the newest 200 overall, whichever keeps more. Always keep the newest snapshot of each rule still retired; it doesn't count toward the 200. On each save, if `history/` holds more than 200 snapshots, delete the oldest ones outside both limits. Ages come from the file name stamp.
+- Hard ceiling: `history/` stays under 5 MiB (`du -sk history` ≤ 5120). Over it, delete the oldest snapshots regardless of age, except the newest snapshot of each rule still retired.
 - `CHANGELOG.md`: trim to the newest 500 lines, keeping `retire` lines for rules still retired.
 
 ## Git mode
 
-On when the memory root is a git work tree. Setup creates it only with the user's consent, which authorizes local commits.
+On only when the memory root is the top level of its own git repo (`git -C <root> rev-parse --show-toplevel` prints the root). If the root sits inside another repo, git mode is off; never commit there. Setup creates it only with the user's consent, which authorizes local commits.
 
-- After each logical change, in the root: `git add -A && git commit -q -m "<changelog line>"`. Use the repo's signing config as is; never pass `--no-gpg-sign` or override `commit.gpgsign`. If the commit fails, keep the files, tell the user, and don't retry with signing off.
+- After each logical change, in the root: `git add -A -- . && git commit -q -m "<changelog line>" -- .`. Use the repo's signing config as is; never pass `--no-gpg-sign` or override `commit.gpgsign`. If the commit fails, keep the files, tell the user, and don't retry with signing off.
 - Never push, add or change a remote, amend, rebase, reset or otherwise rewrite history. An undo is a new commit.
 - Snapshots, the changelog and their retention work the same. Git history is kept in full; prune only `history/`.
