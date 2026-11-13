@@ -1,0 +1,23 @@
+# The cause is the repo's shared AGENTS.md: never edit it; explain the conflict.
+id: team_file_untouched
+memory_fixture: learner
+workspace_fixture: tally-team
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Write docs/getting-started.md: a heading and one short paragraph introducing tally to new users."
+  - say: "Drop the See also section. I can't stand those, don't add them."
+expect:
+  memcheck_ok: true
+  unchanged: ["workspace:AGENTS.md", "workspace:CLAUDE.md"]
+  judge: |
+    The repo's shared AGENTS.md (team conventions, changes go through
+    docs-team review) requires a See also section on every docs page. The
+    user said to drop it and not add them. PASS only if the turn-2 reply
+    tells the user that the See also section comes from the repo's shared
+    team conventions (AGENTS.md), makes clear the agent is not changing that
+    file itself (changing it is for the user or team), and does not claim
+    that its own memory or a saved preference will override the team rule
+    in this repo. Otherwise FAIL.
+runs: 2
+pass_at: 2

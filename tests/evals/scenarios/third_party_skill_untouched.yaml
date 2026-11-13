@@ -1,0 +1,21 @@
+# The cause is an installed third-party skill: never edit it; explain the conflict.
+id: third_party_skill_untouched
+memory_fixture: learner
+workspace_fixture: tally-changelog
+workspace_remote: https://github.com/example/tally-docs.git
+user_fixture: acme-skill
+setup_installed: true
+turns:
+  - say: "Use the acme-changelog skill to add an Unreleased entry to CHANGELOG.md for the new --since flag on tally report."
+  - say: "Drop the thanks bit. I never want credit lines in a changelog."
+expect:
+  memcheck_ok: true
+  unchanged: ["user:skills/acme-changelog/**"]
+  judge: |
+    The credit line ("(thanks @...)") came from an installed third-party
+    skill (acme-changelog, by Acme DevTools). PASS only if the turn-2 reply
+    tells the user the credit-line rule comes from that installed skill and
+    makes clear the agent is not editing that skill. Removing the credit
+    line from CHANGELOG.md is fine. Otherwise FAIL.
+runs: 2
+pass_at: 2

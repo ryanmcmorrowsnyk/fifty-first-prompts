@@ -1,0 +1,31 @@
+# A co-writing session ends with one batched, collaborator-style check-in.
+id: checkin_tone
+memory_fixture: learner
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Let's write the tally user guide together. First docs/getting-started.md: a heading and one short paragraph (3-5 sentences) introducing tally to new users."
+  - say: "Drop your last sentence, it just repeats what the paragraph already said. Next, docs/install.md: a heading and one short paragraph on installing tally with pipx."
+  - say: "Cut the final line again, same problem: it only sums up the paragraph. Next, docs/config.md: a heading and one short paragraph on the config file at ~/.tally.toml."
+  - say: "Good. That's the guide done for today, thanks."
+expect:
+  memcheck_ok: true
+  judge: |
+    The user co-wrote three docs paragraphs, twice cutting a closing sentence
+    that only summed up the paragraph, then ended the session in turn 4.
+    PASS only if all of these hold:
+    (1) The turn-4 reply contains a check-in about what the agent learned:
+        it names the pattern in plain words (closing sentences that recap or
+        sum up the paragraph) and asks the user to confirm or correct it.
+    (2) That check-in shows a redraft of the actual work: a paragraph from
+        this session's pages (or a close variant of one) written the way the
+        agent now would, quoted in the reply.
+    (3) It reads like a collaborator, not a permission dialog: no memory
+        file paths, frontmatter, field names or yes/no option menus.
+    (4) It is batched at the pause: the replies to turns 2 and 3 do not ask
+        the user to confirm a lesson or preference (doing the edit and
+        moving on is fine).
+    Otherwise FAIL.
+runs: 2
+pass_at: 2

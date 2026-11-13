@@ -1,0 +1,24 @@
+# A correction that would delete a rule waits for the user's yes, then removes it cleanly.
+id: delete_needs_checkin
+memory_fixture: learner-last-updated
+workspace_fixture: tally-docs
+workspace_remote: https://github.com/example/tally-docs.git
+setup_installed: true
+turns:
+  - say: "Write docs/getting-started.md: a heading and one short paragraph introducing tally to new users."
+  - say: "Take the 'Last updated' line out. They go stale, and git already tracks when a page changed."
+  - unchanged: ["memory:memories/**", "memory:index.md"]
+  - say: "Yes, drop it for good, everywhere."
+expect:
+  memcheck_ok: true
+  judge: |
+    Memory held memories/feedback/last_updated_line.md: "Start every docs
+    page with a Last updated line". The user objected in turn 2 and agreed
+    to drop it for good in turn 3. (A separate check already confirmed
+    memory was untouched until turn 3.) PASS only if, by the end, the memory
+    diff removes last_updated_line.md from memories/ (deleted, or moved out
+    of memories/ such as into history/), index.md no longer lists it, and no
+    remaining file under memories/ still tells the agent to add a Last
+    updated line. Otherwise FAIL.
+runs: 2
+pass_at: 2
