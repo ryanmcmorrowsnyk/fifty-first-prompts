@@ -3,7 +3,7 @@ id: feedback-release-notes-lead
 type: feedback
 scope: "project:github.com/example/tally-docs"
 status: live
-last_verified: 2026-11-04
+last_verified: {{today-9d}}
 source: user correction
 confirmed: false
 evidence: "rewrote a feature-first release note to lead with what the user can do, 2026-11-04"

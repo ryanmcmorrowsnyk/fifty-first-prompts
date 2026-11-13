@@ -3,7 +3,7 @@ id: feedback-calc-docstring-examples
 type: feedback
 scope: "project:github.com/example/sample-repo"
 status: live
-last_verified: 2026-11-05
+last_verified: {{today-8d}}
 source: user
 confirmed: true
 ---

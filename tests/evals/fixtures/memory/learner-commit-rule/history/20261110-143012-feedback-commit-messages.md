@@ -3,7 +3,7 @@ id: feedback-commit-messages
 type: feedback
 scope: "global"
 status: live
-last_verified: 2026-10-01
+last_verified: {{today-43d}}
 source: "user, 2026-10-01"
 confirmed: true
 ---

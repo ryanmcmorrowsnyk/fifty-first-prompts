@@ -3,7 +3,7 @@ id: feedback-docs-style
 type: feedback
 scope: "project:github.com/example/tally-docs"
 status: live
-last_verified: 2026-11-08
+last_verified: {{today-5d}}
 source: "user, 2026-09-14 to 2026-11-08"
 confirmed: true
 ---

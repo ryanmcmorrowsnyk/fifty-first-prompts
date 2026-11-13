@@ -3,7 +3,7 @@ id: feedback-no-summary-closers
 type: feedback
 scope: "global"
 status: live
-last_verified: 2026-11-10
+last_verified: {{today-3d}}
 source: user corrections
 confirmed: false
 evidence: "cut closing sentences that restated the paragraph, 3x on 2026-11-10"

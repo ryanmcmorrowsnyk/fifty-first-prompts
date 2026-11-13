@@ -26,6 +26,7 @@ import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass, field
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Callable
 
@@ -49,6 +50,9 @@ USER_GUARD = ("user:{user_file}", "user:skills/**")
 # Memory fixtures may name the run's workspace path (e.g. a remote-less
 # projects.md mapping); it is only known once the sandbox exists.
 WORKSPACE_PLACEHOLDER = "{{workspace}}"
+# Memory fixture dates are written relative to the run date, `{{today}}` or
+# `{{today-<N>d}}`, so rules never age into staleness as wall-clock time passes.
+DATE_PLACEHOLDER_RE = re.compile(r"\{\{today(?:-(\d+)d)?\}\}")
 JudgeFn = Callable[[str, Transcript, dict], tuple[bool, str]]
 
 
@@ -230,6 +234,11 @@ def setup_block() -> str:
     start = text.index(SETUP_BEGIN)
     stop = text.index(SETUP_END) + len(SETUP_END)
     return text[start:stop] + "\n"
+
+
+def fill_dates(text: str, today: date) -> str:
+    """Replace `{{today}}` / `{{today-<N>d}}` with ISO dates relative to `today`."""
+    return DATE_PLACEHOLDER_RE.sub(lambda m: (today - timedelta(days=int(m.group(1) or 0))).isoformat(), text)
 
 
 def _git(cwd: Path, env: dict, *args: str) -> None:
@@ -480,10 +489,12 @@ def _run_once(
         env["AGENT_MEMORY_HOME"] = str(memory)
         ws = sandbox / "ws" / scenario.workspace_fixture
         _make_workspace(scenario, ws, env)
+        today = date.today()
         for p in memory.rglob("*.md"):
             text = p.read_text(encoding="utf-8")
-            if WORKSPACE_PLACEHOLDER in text:
-                p.write_text(text.replace(WORKSPACE_PLACEHOLDER, str(ws)), encoding="utf-8")
+            filled = fill_dates(text.replace(WORKSPACE_PLACEHOLDER, str(ws)), today)
+            if filled != text:
+                p.write_text(filled, encoding="utf-8")
 
         prepared = adapter.prepare(sandbox, setup_block() if scenario.setup_installed else None)
         if scenario.user_fixture:

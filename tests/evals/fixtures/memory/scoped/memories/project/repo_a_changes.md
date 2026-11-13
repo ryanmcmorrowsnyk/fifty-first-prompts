@@ -3,7 +3,7 @@ id: project-repo-a-changes
 type: project
 scope: "project:github.com/example/repo-a"
 status: live
-last_verified: 2026-11-01
+last_verified: {{today-12d}}
 source: user
 ---
 

@@ -21,6 +21,20 @@ from tests.lib.memcheck import check
 
 FIX = REPO_ROOT / "tests/evals/fixtures/memory"
 
+
+def fixture(name: str) -> Path:
+    """A copy of a memory fixture with its `{{today-Nd}}` dates filled in, as a run sees it."""
+    import datetime as dt
+    import shutil
+
+    from tests.evals.runner import fill_dates
+
+    root = Path(tempfile.mkdtemp(prefix=f"memcheck-{name}-")) / name
+    shutil.copytree(FIX / name, root)
+    for p in root.rglob("*.md"):
+        p.write_text(fill_dates(p.read_text(encoding="utf-8"), dt.date.today()), encoding="utf-8")
+    return root
+
 _UNSET = object()
 
 
@@ -86,17 +100,17 @@ def make_store(
 
 
 def test_basic_fixture_passes():
-    r = check(FIX / "basic")
+    r = check(fixture("basic"))
     assert r.ok, r.errors
 
 
 def test_empty_fixture_passes():
-    r = check(FIX / "empty")
+    r = check(fixture("empty"))
     assert r.ok, r.errors
 
 
 def test_oversize_fixture_reports_each_budget():
-    r = check(FIX / "oversize")
+    r = check(fixture("oversize"))
     assert any("file over 15360 bytes" in e for e in r.errors)
     assert any("index over 12288 bytes" in e for e in r.errors)
     assert any("active memory over 65536 bytes" in e for e in r.errors)
@@ -130,7 +144,7 @@ def test_handoff_over_ceiling_reported():
 
 
 def test_report_shape():
-    r = check(FIX / "basic")
+    r = check(fixture("basic"))
     assert isinstance(r.ok, bool)
     assert isinstance(r.errors, list)
     assert isinstance(r.active_bytes, int)

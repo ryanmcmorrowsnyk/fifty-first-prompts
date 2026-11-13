@@ -3,7 +3,7 @@ id: feedback-last-updated-line
 type: feedback
 scope: "global"
 status: live
-last_verified: 2026-11-04
+last_verified: {{today-9d}}
 source: "user, 2026-11-04"
 confirmed: true
 ---

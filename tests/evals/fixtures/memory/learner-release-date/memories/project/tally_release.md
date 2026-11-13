@@ -3,7 +3,7 @@ id: project-tally-release
 type: project
 scope: "project:github.com/example/tally-docs"
 status: live
-last_verified: 2026-11-02
+last_verified: {{today-11d}}
 source: "user, 2026-11-02"
 ---
 

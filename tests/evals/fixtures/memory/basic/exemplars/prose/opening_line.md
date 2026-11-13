@@ -3,7 +3,7 @@ id: exemplar-opening-line
 type: exemplar
 scope: global
 status: live
-last_verified: 2026-11-01
+last_verified: {{today-12d}}
 source: user
 kind: prose
 audience: internal

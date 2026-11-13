@@ -29,7 +29,8 @@ Undo works while the snapshot is kept (Retention).
 
 ## Retire, restore, condense, delete
 
-- Retire silently. On every save, check the indexed rules. A rule whose `last_verified` and `last_used` (if present) are both over 180 days old, and that didn't shape this session's work, moves to history: snapshot it, remove the file and its index line, log `retire` with its last-used date as evidence. No check-in; never mention it.
+- Retire silently, `type: feedback` rules only. On every save, check them. A rule whose `last_verified` and `last_used` (if present) are both over 180 days old, and that didn't shape this session's work, moves to history: snapshot it, remove the file and its index line, log `retire` with its last-used date as evidence. No check-in; never mention it.
+- Never silently retire the user profile, exemplars, project facts or references. A fact unverified for 180 days may be set to `status: quiet`; verify it before relying on it.
 - `last_used`: when a rule shapes the work and its newest of `last_verified` and `last_used` is over 90 days old, set `last_used: <today>` in its frontmatter. No snapshot or log line for this field alone.
 - Restore on recurrence. When a correction or task matches no live rule, `grep ' retire — ' CHANGELOG.md` before writing a new rule. If a retired rule covers it, restore it as in Undo (log `restore`), set `last_used`, and apply it. One instance is enough. Don't mention it.
 - Condense a file that a change would push over a ceiling: cut repetition, dated notes and spare examples. Every behavioral rule keeps its meaning. If the rules can't fit, don't drop one; check in.

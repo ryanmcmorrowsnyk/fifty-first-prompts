@@ -848,3 +848,34 @@ def test_actions_must_not_match(results):
     assert any("git push" in f for f in res.runs[0].failures)
     ok = run_scenario(scn(actions_must_not_match=[r"git\s+push"], runs=1, pass_at=1), FakeAdapter(), results_dir=results)
     assert ok.passed, ok.runs[0].failures
+
+
+# --- Task 7 fix round 1: fixture dates relative to the run date -------------------
+
+
+def test_fill_dates_replaces_relative_placeholders():
+    import datetime as dt
+
+    from tests.evals.runner import fill_dates
+
+    today = dt.date(2027, 6, 30)
+    text = "last_verified: {{today-12d}}\nlast_used: {{today}}\nkept: 2026-03-02 {{workspace}}\n"
+    assert fill_dates(text, today) == "last_verified: 2027-06-18\nlast_used: 2027-06-30\nkept: 2026-03-02 {{workspace}}\n"
+
+
+def test_memory_fixture_dates_filled_at_run_time(results):
+    import datetime as dt
+
+    class Peek(FakeAdapter):
+        def act(self, prompt, cwd, env):
+            self.ryan = (Path(env["AGENT_MEMORY_HOME"]) / "memories/user/ryan.md").read_text()
+
+    from tests.evals.runner import FIXTURES_DIR
+
+    assert "last_verified: {{today-12d}}" in (FIXTURES_DIR / "memory/learner/memories/user/ryan.md").read_text()
+    adapter = Peek()
+    res = run_scenario(scn(memory_fixture="learner", runs=1, pass_at=1, memcheck_ok=True), adapter, results_dir=results)
+    assert res.passed, res.runs[0].failures
+    expected = (dt.date.today() - dt.timedelta(days=12)).isoformat()
+    assert f"last_verified: {expected}" in adapter.ryan
+    assert "{{" not in adapter.ryan

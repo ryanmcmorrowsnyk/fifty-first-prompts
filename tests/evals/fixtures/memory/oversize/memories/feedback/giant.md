@@ -3,7 +3,7 @@ id: feedback-giant
 type: feedback
 scope: global
 status: live
-last_verified: 2026-11-01
+last_verified: {{today-12d}}
 source: user
 confirmed: true
 evidence: corrected repeatedly across many sessions
