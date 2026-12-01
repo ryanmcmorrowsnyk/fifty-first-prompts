@@ -13,7 +13,12 @@ Your AI tools forget you every session. This skill gives them a single memory th
 
 ## Install
 
-1. Copy `skills/agent-memory/` into `~/.claude/skills/`. For other tools, put it anywhere stable.
+1. Clone this repo and copy the skill into Claude Code:
+   ```
+   git clone https://github.com/ryanmcmorrowsnyk/fifty-first-prompts
+   cp -R fifty-first-prompts/skills/agent-memory ~/.claude/skills/
+   ```
+   For other tools, put `skills/agent-memory/` anywhere stable.
 2. In any of the tools, say **"set up agent memory."** It adds a small block to each tool's user-level instructions, offers to import memory you already have, and tells you if anything needs a manual step. Cursor's User Rules live in Settings, so you'll paste the block in yourself.
 3. Open a fresh session and work normally.
 

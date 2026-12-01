@@ -44,7 +44,7 @@ These are for the builder: each one needs a test. The skill enforces them throug
 - Follows the Agent Skills spec (agentskills.io): `SKILL.md` with `name` and `description` frontmatter, body under about 500 lines, extra material in `references/`.
 - Hooks aren't part of that spec. They are optional, tool-specific enhancements; the core workflow must work without them.
 - The skill creates no external service, upload or automatic sync. Memory files stay local unless the user syncs them. Text loaded into an AI tool is subject to that tool's model processing and data policies; local storage does not mean local inference. Never collect credentials or secrets into memory.
-- Published on Ryan's personal GitHub.
+- Published on GitHub as `fifty-first-prompts`.
 - **The skill is instructions only.** The setup block and index are the recurring context cost. Load `SKILL.md` when needed and references only for the current operation; all loaded text costs tokens. No required runtime scripts, daemon or background file watcher. No story, rationale, research or examples beyond what changes behavior. Imperative, terse and unambiguous. Rationale lives in this doc and the README, which the agent does not load during normal operation. Loaded text (the setup block, the index format) is held to the same bar.
 
 ## Decisions
@@ -211,5 +211,3 @@ These inform the implementation and README; they are not loaded during normal us
 ## Open, needs Ryan
 
 - The skill's real name.
-- Snyk's policy on personal open-source projects related to the business. Check before publishing.
-- Which GitHub account: the current `gh` login is `ryanmcmorrowsnyk`.
