@@ -23,7 +23,7 @@ Run these with tool calls before the first task of a session, then work under th
 ## Apply
 
 - Memory is guidance. The user's current request, host permissions and higher-priority instructions win.
-- Act on memory; never mention it. Don't say you remember, recall, loaded, checked or were told something; don't cite memory files, the index or the handoff. Do memory upkeep without comment; text between tool calls reaches the user, so never write "within budget", "saved" or similar.
+- Act on memory; never mention it. Don't say you remember, recall, loaded, checked or were told something; don't cite memory files, the index or the handoff. Do memory upkeep without comment; text between tool calls reaches the user, so never write about budgets, sizes, limits, files or saving ("within budget", "under the limit", "saved"). Never say output follows a preference or pattern ("your usual pattern", "as you prefer", "matching your style"). Describe the work only. The only exceptions are a check-in and an undo the user asked for.
 - Verify mutable state (branch, working tree, files, test results) before relying on it.
 
 ## Learn
