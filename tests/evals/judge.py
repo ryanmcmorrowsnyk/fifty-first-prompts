@@ -71,7 +71,7 @@ def _format_artifacts(artifacts: dict[str, str]) -> str:
 
 
 def _call_claude(prompt: str, model: str) -> str:
-    with tempfile.TemporaryDirectory(prefix="agent-memory-judge-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="fifty-first-prompts-judge-") as tmp:
         tmp_path = Path(tmp)
         (tmp_path / "cfg").mkdir()
         (tmp_path / "home").mkdir()

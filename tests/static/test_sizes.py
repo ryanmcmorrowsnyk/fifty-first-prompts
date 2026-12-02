@@ -1,4 +1,4 @@
-"""Static size and frontmatter checks for the agent-memory skill.
+"""Static size and frontmatter checks for the fifty-first-prompts skill.
 
 These ceilings are the proxy for the loaded-text budgets every later task
 must keep passing.
@@ -22,7 +22,7 @@ from conftest import (
     size,
 )
 
-SKILL_PATH = "skills/agent-memory/SKILL.md"
+SKILL_PATH = "skills/fifty-first-prompts/SKILL.md"
 ALLOWED_FRONTMATTER_KEYS = {
     "name",
     "description",
@@ -35,7 +35,7 @@ ALLOWED_FRONTMATTER_KEYS = {
 
 def test_skill_frontmatter():
     fm = parse_frontmatter(SKILL_PATH)
-    assert fm["name"] == "agent-memory"
+    assert fm["name"] == "fifty-first-prompts"
     assert 0 < len(fm["description"]) <= 1024
     assert set(fm) <= ALLOWED_FRONTMATTER_KEYS
 
@@ -45,7 +45,7 @@ def test_skill_body_under_ceiling():
 
 
 def test_each_reference_under_ceiling():
-    refs = glob(str(REPO_ROOT / "skills/agent-memory/references/*.md"))
+    refs = glob(str(REPO_ROOT / "skills/fifty-first-prompts/references/*.md"))
     assert refs, "expected at least one reference file"
     for p in refs:
         assert size(p) < REF_MAX_BYTES, p
@@ -71,7 +71,7 @@ def test_skills_ref_validate():
         pytest.skip("skills-ref is not available locally (no network install attempted)")
 
     result = subprocess.run(
-        ["npx", "--no-install", "skills-ref", "validate", "skills/agent-memory"],
+        ["npx", "--no-install", "skills-ref", "validate", "skills/fifty-first-prompts"],
         cwd=REPO_ROOT,
         capture_output=True,
         text=True,

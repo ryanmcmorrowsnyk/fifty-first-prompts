@@ -1,6 +1,6 @@
 ---
-name: agent-memory
-description: Use at the start of a session when a shared agent-memory store is present; on any correction or approval of this agent's prior work; when the user says "learn from this" or similar; and on requests to set up, install, or migrate this skill.
+name: fifty-first-prompts
+description: Use at the start of a session when a shared fifty-first-prompts store is present; on any correction or approval of this agent's prior work; when the user says "learn from this" or similar; and on requests to set up, install, or migrate this skill.
 ---
 
 Load `references/` files only when needed for the current operation. Whenever you write memory (save, undo, retire, delete), follow `references/history.md`.

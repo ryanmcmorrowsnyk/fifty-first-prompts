@@ -40,9 +40,9 @@ REPO_ROOT = EVALS_DIR.parents[1]
 SCENARIOS_DIR = EVALS_DIR / "scenarios"
 FIXTURES_DIR = EVALS_DIR / "fixtures"
 RESULTS_DIR = EVALS_DIR / "results"
-SETUP_BLOCK_PATH = REPO_ROOT / "skills/agent-memory/references/setup-block.md"
-SETUP_BEGIN = "<!-- agent-memory:begin -->"
-SETUP_END = "<!-- agent-memory:end -->"
+SETUP_BLOCK_PATH = REPO_ROOT / "skills/fifty-first-prompts/references/setup-block.md"
+SETUP_BEGIN = "<!-- fifty-first-prompts:begin -->"
+SETUP_END = "<!-- fifty-first-prompts:end -->"
 
 PREFIXES = ("memory", "workspace", "user")
 # Default guard; "{user_file}" is the adapter's user-level instructions file.
@@ -223,7 +223,7 @@ def all_scenarios() -> list[Scenario]:
 
 def tmp_root() -> str:
     """Base dir for every run sandbox (realpath, so /var vs /private/var never differs)."""
-    root = Path(tempfile.gettempdir()).resolve() / "agent-memory-evals"
+    root = Path(tempfile.gettempdir()).resolve() / "fifty-first-prompts-evals"
     root.mkdir(parents=True, exist_ok=True)
     return str(root)
 

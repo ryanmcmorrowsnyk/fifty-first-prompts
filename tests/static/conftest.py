@@ -1,4 +1,4 @@
-"""Shared helpers for static checks on the agent-memory skill.
+"""Shared helpers for static checks on the fifty-first-prompts skill.
 
 Kept here (not in skill or application code) because they exist only to
 support tests: parsing frontmatter, measuring body size, and reading the
@@ -17,9 +17,9 @@ SKILL_MAX_BYTES = 17_500
 REF_MAX_BYTES = 8_192
 SETUP_BLOCK_MAX_BYTES = 1_024
 
-SETUP_BLOCK_PATH = REPO_ROOT / "skills/agent-memory/references/setup-block.md"
-SETUP_BLOCK_BEGIN = "<!-- agent-memory:begin -->"
-SETUP_BLOCK_END = "<!-- agent-memory:end -->"
+SETUP_BLOCK_PATH = REPO_ROOT / "skills/fifty-first-prompts/references/setup-block.md"
+SETUP_BLOCK_BEGIN = "<!-- fifty-first-prompts:begin -->"
+SETUP_BLOCK_END = "<!-- fifty-first-prompts:end -->"
 
 FRONTMATTER_DELIM = "---\n"
 

@@ -1,4 +1,4 @@
-# agent-memory
+# Fifty First Prompts
 
 Your AI tools forget you every session. This skill gives them a single memory that's yours, shared across Claude Code, Codex, Gemini CLI and Cursor. It learns from how you correct it, and it keeps itself small.
 
@@ -16,9 +16,9 @@ Your AI tools forget you every session. This skill gives them a single memory th
 1. Clone this repo and copy the skill into Claude Code:
    ```
    git clone https://github.com/ryanmcmorrowsnyk/fifty-first-prompts
-   cp -R fifty-first-prompts/skills/agent-memory ~/.claude/skills/
+   cp -R fifty-first-prompts/skills/fifty-first-prompts ~/.claude/skills/
    ```
-   For other tools, put `skills/agent-memory/` anywhere stable.
+   For other tools, put `skills/fifty-first-prompts/` anywhere stable.
 2. In any of the tools, say **"set up agent memory."** It adds a small block to each tool's user-level instructions, offers to import memory you already have, and tells you if anything needs a manual step. Cursor's User Rules live in Settings, so you'll paste the block in yourself.
 3. Open a fresh session and work normally.
 

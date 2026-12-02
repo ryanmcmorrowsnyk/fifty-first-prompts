@@ -14,7 +14,7 @@ Isolation (verified against Claude Code 2.1.280 on macOS, 2026-11-12):
   the real `~/.claude` or `~/.agent-memory`.
 - Claude Code's built-in auto-memory is turned off with the supported
   `autoMemoryEnabled: false` user setting, so it can't compete with
-  agent-memory inside a scenario.
+  fifty-first-prompts inside a scenario.
 - Output is `stream-json` so the judge can see tool calls, not just the
   final reply; the closing `result` event is the same payload `json` gives.
 
@@ -34,7 +34,7 @@ from typing import Callable
 from tests.evals.adapters.base import BaseAdapter, Prepared
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-SKILL_DIR = REPO_ROOT / "skills" / "agent-memory"
+SKILL_DIR = REPO_ROOT / "skills" / "fifty-first-prompts"
 
 AUTH_VARS = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN")
 DEFAULT_MODEL = os.environ.get("AGENT_MEMORY_EVAL_MODEL", "haiku")
@@ -123,7 +123,7 @@ class ClaudeAdapter(BaseAdapter):
 
     def prepare(self, sandbox: Path, setup_block: str | None) -> Prepared:
         prepared = super().prepare(sandbox, None)
-        skill_dir = prepared.user_dir / "skills" / "agent-memory"
+        skill_dir = prepared.user_dir / "skills" / "fifty-first-prompts"
         shutil.copytree(SKILL_DIR, skill_dir)
         if setup_block is not None:
             (prepared.user_dir / self.user_file).write_text(

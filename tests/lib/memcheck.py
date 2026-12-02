@@ -1,7 +1,7 @@
-"""Validator for an agent-memory store.
+"""Validator for an fifty-first-prompts store.
 
 `check(root)` grades a memory folder against the layout and budgets in
-`skills/agent-memory/references/memory-format.md`: frontmatter completeness,
+`skills/fifty-first-prompts/references/memory-format.md`: frontmatter completeness,
 the three size ceilings, and index/file consistency. Eval tasks use it to
 grade scenarios (`memcheck_ok`); static tests use it to lock the format in.
 

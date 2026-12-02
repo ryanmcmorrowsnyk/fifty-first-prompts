@@ -1,5 +1,5 @@
 [project]
-name = "agent-memory"
+name = "fifty-first-prompts"
 version = "0.0.0"
 description = "Instructions-only Agent Skill for shared agent memory, plus its test harness."
 requires-python = ">=3.11"

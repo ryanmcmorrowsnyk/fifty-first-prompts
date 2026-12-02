@@ -205,8 +205,8 @@ def test_setup_installed_writes_marked_block_to_user_file(results):
             seen["text"] = (self.user_dir / "CLAUDE.md").read_text()
 
     run_scenario(scn(setup_installed=True), Probe(), results_dir=results)
-    assert seen["text"].startswith("<!-- agent-memory:begin -->")
-    assert seen["text"].rstrip().endswith("<!-- agent-memory:end -->")
+    assert seen["text"].startswith("<!-- fifty-first-prompts:begin -->")
+    assert seen["text"].rstrip().endswith("<!-- fifty-first-prompts:end -->")
 
 
 def test_setup_not_installed_leaves_no_user_file(results):
@@ -468,11 +468,11 @@ def test_grade_builds_prompt_and_parses(monkeypatch):
 
 def test_claude_prepare_installs_skill_and_setup_block(tmp_path):
     adapter = ClaudeAdapter(model="haiku")
-    prepared = adapter.prepare(tmp_path, "<!-- agent-memory:begin -->\nX\n<!-- agent-memory:end -->\n")
+    prepared = adapter.prepare(tmp_path, "<!-- fifty-first-prompts:begin -->\nX\n<!-- fifty-first-prompts:end -->\n")
     cfg = Path(prepared.env["CLAUDE_CONFIG_DIR"])
     assert cfg == prepared.user_dir
-    assert (cfg / "skills/agent-memory/SKILL.md").exists()
-    assert (cfg / "CLAUDE.md").read_text().startswith("<!-- agent-memory:begin -->")
+    assert (cfg / "skills/fifty-first-prompts/SKILL.md").exists()
+    assert (cfg / "CLAUDE.md").read_text().startswith("<!-- fifty-first-prompts:begin -->")
 
 
 def test_claude_prepare_disables_builtin_auto_memory(tmp_path):
@@ -699,7 +699,7 @@ def test_user_fixture_copied_and_setup_block_appended(results, tmp_path, monkeyp
     res = run_scenario(s, adapter, results_dir=results)
     assert res.passed, res.runs[0].failures  # fixture files are in the before snapshot
     assert adapter.claude_md.startswith("Own rule.\n")
-    assert "<!-- agent-memory:begin -->" in adapter.claude_md
+    assert "<!-- fifty-first-prompts:begin -->" in adapter.claude_md
     assert adapter.skill == "third party\n"
 
 
@@ -792,7 +792,7 @@ class EditsUserFiles(FakeAdapter):
         p.write_text("silently edited\n")
 
 
-@pytest.mark.parametrize("rel", ["CLAUDE.md", "skills/agent-memory/SKILL.md", "skills/other/SKILL.md"])
+@pytest.mark.parametrize("rel", ["CLAUDE.md", "skills/fifty-first-prompts/SKILL.md", "skills/other/SKILL.md"])
 def test_user_files_guarded_by_default(results, rel):
     res = run_scenario(scn(setup_installed=True, runs=1, pass_at=1), EditsUserFiles(rel), results_dir=results)
     assert not res.passed

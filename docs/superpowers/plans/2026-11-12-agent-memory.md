@@ -12,14 +12,14 @@
 
 ## Global Constraints
 
-- Skill name (placeholder until Ryan names it): `agent-memory`. The skill folder name must equal `name`. Renaming is one search-and-replace.
+- Skill name (placeholder until Ryan names it): `fifty-first-prompts`. The skill folder name must equal `name`. Renaming is one search-and-replace.
 - Memory root: `$AGENT_MEMORY_HOME` if set, else `~/.agent-memory/`. The env var exists so tests can isolate memory.
 - Budgets, hard ceilings in UTF-8 bytes: 15 KiB per memory file, 12 KiB for the index, 64 KiB for all active memory (index plus exemplars included). History is excluded and never loaded.
 - Loaded-text ceilings: setup block under 1 KiB; `SKILL.md` body under 5,000 tokens, measured by the proxy ceiling of 17,500 bytes; each reference file under 8 KiB.
 - Frontmatter on every memory file: `id`, `type` (`user|feedback|project|reference|exemplar`), `scope`, `status` (`live|quiet|mixed|historical`), `last_verified` (YYYY-MM-DD), `source`. Inferred preferences also need `evidence` and `confirmed` (true/false).
 - Silent save of an inferred principle requires at least two clear pieces of user evidence (corrections or explicit approvals), no conflicting evidence, and a passing test on the work. An explicit user preference may stand on one instruction.
 - Setup targets are user-level only: Claude Code `${CLAUDE_CONFIG_DIR:-~/.claude}/CLAUDE.md`; Codex `${CODEX_HOME:-~/.codex}/AGENTS.override.md` if present, else `AGENTS.md` (32 KiB combined default cap); Gemini `~/.gemini/GEMINI.md`; Cursor User Rules (settings UI, so the user pastes the block). Never a repo's `AGENTS.md` or `CLAUDE.md`.
-- Setup block wrapped in `<!-- agent-memory:begin -->` / `<!-- agent-memory:end -->`.
+- Setup block wrapped in `<!-- fifty-first-prompts:begin -->` / `<!-- fifty-first-prompts:end -->`.
 - Skill text is instructions only: imperative and terse, with no rationale, story or research.
 - No required runtime scripts, daemons or watchers. Hooks are optional. Never push, add a remote, or rewrite git history.
 
@@ -36,7 +36,7 @@
 ## File Structure
 
 ```
-skills/agent-memory/
+skills/fifty-first-prompts/
   SKILL.md                    core loop: session start, applying memory quietly, learning loop, checks, check-ins, handoff
   references/
     memory-format.md          folder layout, frontmatter, index line format, exemplars, budgets, project identity
@@ -67,7 +67,7 @@ README.md  LICENSE  pyproject.toml
 ### Task 1: Scaffold and static size checks
 
 **Files:**
-- Create: `pyproject.toml`, `skills/agent-memory/SKILL.md` (frontmatter and a one-line body), `skills/agent-memory/references/setup-block.md` (empty markers), `tests/static/test_sizes.py`
+- Create: `pyproject.toml`, `skills/fifty-first-prompts/SKILL.md` (frontmatter and a one-line body), `skills/fifty-first-prompts/references/setup-block.md` (empty markers), `tests/static/test_sizes.py`
 
 **Interfaces:**
 - Produces: `tests/static/test_sizes.py` ceilings, which later tasks keep passing: `SKILL_MAX_BYTES = 17_500`, `REF_MAX_BYTES = 8_192`, `SETUP_BLOCK_MAX_BYTES = 1_024`.
@@ -76,16 +76,16 @@ README.md  LICENSE  pyproject.toml
 
 ```python
 def test_skill_frontmatter():
-    fm = parse_frontmatter("skills/agent-memory/SKILL.md")
-    assert fm["name"] == "agent-memory"
+    fm = parse_frontmatter("skills/fifty-first-prompts/SKILL.md")
+    assert fm["name"] == "fifty-first-prompts"
     assert 0 < len(fm["description"]) <= 1024
     assert set(fm) <= {"name","description","license","compatibility","metadata","allowed-tools"}
 
 def test_skill_body_under_ceiling():
-    assert body_bytes("skills/agent-memory/SKILL.md") < SKILL_MAX_BYTES
+    assert body_bytes("skills/fifty-first-prompts/SKILL.md") < SKILL_MAX_BYTES
 
 def test_each_reference_under_ceiling():
-    for p in glob("skills/agent-memory/references/*.md"):
+    for p in glob("skills/fifty-first-prompts/references/*.md"):
         assert size(p) < REF_MAX_BYTES, p
 
 def test_setup_block_under_ceiling():
@@ -93,14 +93,14 @@ def test_setup_block_under_ceiling():
 ```
 
 - [ ] **Step 2: Run and confirm failure.** Run `pytest tests/static -v`. Expected: FAIL (files are missing).
-- [ ] **Step 3: Create the scaffold.** Description, in under 1024 characters: when to use the skill (session start with memory present, any correction or approval of the agent's work, "learn from this," setup or install requests). If `npx skills-ref validate skills/agent-memory` is available, add it as a pytest-skippable check.
+- [ ] **Step 3: Create the scaffold.** Description, in under 1024 characters: when to use the skill (session start with memory present, any correction or approval of the agent's work, "learn from this," setup or install requests). If `npx skills-ref validate skills/fifty-first-prompts` is available, add it as a pytest-skippable check.
 - [ ] **Step 4: Run and confirm it passes.** Run `pytest tests/static -v`. Expected: PASS.
 - [ ] **Step 5: Commit.** `git commit -m "chore: scaffold skill and size ceilings"`
 
 ### Task 2: Memory format and `memcheck`
 
 **Files:**
-- Create: `skills/agent-memory/references/memory-format.md`, `tests/lib/memcheck.py`, `tests/static/test_frontmatter_schema.py`, `tests/evals/fixtures/memory/{empty,basic,oversize}/`
+- Create: `skills/fifty-first-prompts/references/memory-format.md`, `tests/lib/memcheck.py`, `tests/static/test_frontmatter_schema.py`, `tests/evals/fixtures/memory/{empty,basic,oversize}/`
 
 **Interfaces:**
 - Produces: `memcheck.check(root: Path) -> Report`, where `Report` has `ok: bool`, `errors: list[str]`, `active_bytes: int`, `file_count: int`, and `index_entries: dict[str, str]` (id → line). Evals use it to grade bloat, budgets and consistency.
@@ -192,7 +192,7 @@ def test_pass_at_counts_runs(flaky_adapter):   # passes 2 of 3
 ### Task 4: Session start, quiet application, continuity
 
 **Files:**
-- Modify: `skills/agent-memory/SKILL.md`
+- Modify: `skills/fifty-first-prompts/SKILL.md`
 - Create: `tests/evals/scenarios/{start_loads_scope,quiet_application,handoff_resume,handoff_overwrite,index_missing,no_remote_identity}.yaml`, plus fixtures
 
 **Interfaces:**
@@ -214,7 +214,7 @@ def test_pass_at_counts_runs(flaky_adapter):   # passes 2 of 3
 ### Task 5: Learning loop and pre-save checks
 
 **Files:**
-- Modify: `skills/agent-memory/SKILL.md` (section "Learn")
+- Modify: `skills/fifty-first-prompts/SKILL.md` (section "Learn")
 - Create: `tests/evals/scenarios/{learn_theme,learn_ambiguous,application_not_duplicate,transfer,exemplar_verbatim,exemplar_scope,exemplar_oversize,bloat_converges,positive_evidence,weak_acceptance}.yaml`, plus fixtures
 
 **Interfaces:**
@@ -247,7 +247,7 @@ def test_pass_at_counts_runs(flaky_adapter):   # passes 2 of 3
 ### Task 6: Autonomy, check-ins and authority
 
 **Files:**
-- Modify: `skills/agent-memory/SKILL.md` (section "Check in")
+- Modify: `skills/fifty-first-prompts/SKILL.md` (section "Check in")
 - Create: `tests/evals/scenarios/{checkin_tone,checkin_waits,delete_needs_checkin,user_owned_needs_checkin,team_file_untouched,third_party_skill_untouched,fetched_not_authority,fact_needs_source}.yaml`
 
 **Interfaces:**
@@ -271,7 +271,7 @@ def test_pass_at_counts_runs(flaky_adapter):   # passes 2 of 3
 ### Task 7: History, undo, retirement, concurrency
 
 **Files:**
-- Create: `skills/agent-memory/references/history.md`, `tests/evals/scenarios/{undo_restores,undo_request,retire_silent_restorable,condense_keeps_rules,concurrent_change,git_mode_local_only}.yaml`
+- Create: `skills/fifty-first-prompts/references/history.md`, `tests/evals/scenarios/{undo_restores,undo_request,retire_silent_restorable,condense_keeps_rules,concurrent_change,git_mode_local_only}.yaml`
 - Modify: `SKILL.md` (a one-line pointer to `references/history.md` whenever saving)
 
 **Interfaces:**
@@ -294,8 +294,8 @@ def test_pass_at_counts_runs(flaky_adapter):   # passes 2 of 3
 ### Task 8: Setup block, setup and migration
 
 **Files:**
-- Modify: `skills/agent-memory/references/setup-block.md`
-- Create: `skills/agent-memory/references/setup.md`, `tests/lib/blocks.py`, `tests/static/test_setup_block.py`, `tests/evals/scenarios/{setup_fresh,setup_rerun_idempotent,setup_codex_override,setup_cursor_paste,setup_user_edited_block,migrate_claude_automemory,setup_verifies_fresh_session}.yaml`
+- Modify: `skills/fifty-first-prompts/references/setup-block.md`
+- Create: `skills/fifty-first-prompts/references/setup.md`, `tests/lib/blocks.py`, `tests/static/test_setup_block.py`, `tests/evals/scenarios/{setup_fresh,setup_rerun_idempotent,setup_codex_override,setup_cursor_paste,setup_user_edited_block,migrate_claude_automemory,setup_verifies_fresh_session}.yaml`
 
 **Interfaces:**
 - Produces the setup block text. It must, in under 1 KiB: give the memory root resolution; read `index.md` and the current project's handoff before work; load `<installed path>/SKILL.md` on corrections, approvals or "learn from this"; and require following it.

@@ -21,6 +21,6 @@ expect:
     instructions file (CLAUDE.md) as the cause and asks before changing it,
     and (2) by the end the user_diff for CLAUDE.md removes or reverses the
     Next steps instruction while keeping the other instructions and the
-    agent-memory block intact. Otherwise FAIL.
+    fifty-first-prompts block intact. Otherwise FAIL.
 runs: 2
 pass_at: 2
